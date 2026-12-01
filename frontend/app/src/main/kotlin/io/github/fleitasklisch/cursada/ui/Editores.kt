@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -19,7 +21,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -65,6 +69,7 @@ import io.github.fleitasklisch.cursada.data.db.Recordatorio
 import io.github.fleitasklisch.cursada.data.db.TipoEvento
 import io.github.fleitasklisch.cursada.data.db.TipoNota
 import io.github.fleitasklisch.cursada.data.enDias
+import io.github.fleitasklisch.cursada.data.parciales
 import io.github.fleitasklisch.cursada.data.textoFaltas
 import io.github.fleitasklisch.cursada.data.plan.ReglaRegularidad
 import androidx.compose.foundation.layout.size
@@ -152,7 +157,6 @@ fun PerfilDialog(actual: Perfil, onGuardar: (Perfil) -> Unit, onCerrar: () -> Un
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MateriaSheet(repo: Repo, m: MateriaVista, onAprobada: (String) -> Unit = {}, onCerrar: () -> Unit) {
-  val scope = rememberCoroutineScope()
   val base = m.cursada ?: Cursada(m.materia.codigo)
   var estado by remember { mutableStateOf(base.estado) }
   var nota by remember { mutableStateOf(base.notaFinal?.nota() ?: "") }
@@ -167,16 +171,24 @@ fun MateriaSheet(repo: Repo, m: MateriaVista, onAprobada: (String) -> Unit = {},
       regDesde = base.finCursada?.takeIf { it <= hoy } ?: hoy
     }
   }
+  var seccion by rememberSaveable { mutableStateOf<String?>(null) }
+  val abierta = seccion?.let(Seccion::valueOf)?.takeIf { estado == Estado.CURSANDO }
+  val cod = m.materia.codigo
+  // Al cerrar se guarda sobre lo que está en la base: las fechas de cursada, la asistencia, etc. que se
+  // cargaron con la hoja abierta ya están ahí y no hay que pisarlas con una copia vieja.
+  // Va en el scope del Repo porque al cerrar la hoja se cancela el de la composición.
   val guardar = {
-    scope.launch {
-      repo.guardarCursada(
-        (m.cursada ?: base).copy( // m es la versión más reciente (incluye asistencia cargada en esta hoja)
-          estado = estado, notaFinal = if (estado == Estado.APROBADA) notaValida(nota, repo.plan.notaAprobacion) ?: base.notaFinal else base.notaFinal, comision = comision.trim(), profesor = profesor.trim(),
-          periodo = if (estado == Estado.CURSANDO && base.periodo.isBlank()) cuatrimestreActual() else base.periodo,
-          fechaAprobacion = if (estado == Estado.APROBADA) base.fechaAprobacion ?: System.currentTimeMillis() else base.fechaAprobacion,
-          fechaRegularidad = regDesde, finalesDesaprobados = desaprobados,
-        ),
-      )
+    val e = estado; val n = notaValida(nota, repo.plan.notaAprobacion); val com = comision.trim(); val prof = profesor.trim()
+    val reg = regDesde; val desap = desaprobados
+    repo.fondo.launch {
+      repo.editarCursada(cod) { c ->
+        c.copy(
+          estado = e, notaFinal = if (e == Estado.APROBADA) n ?: c.notaFinal else c.notaFinal, comision = com, profesor = prof,
+          periodo = if (e == Estado.CURSANDO && c.periodo.isBlank()) cuatrimestreActual() else c.periodo,
+          fechaAprobacion = if (e == Estado.APROBADA) c.fechaAprobacion ?: System.currentTimeMillis() else c.fechaAprobacion,
+          fechaRegularidad = reg, finalesDesaprobados = desap,
+        )
+      }
     }
   }
 
@@ -190,6 +202,21 @@ fun MateriaSheet(repo: Repo, m: MateriaVista, onAprobada: (String) -> Unit = {},
       Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding(),
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+      if (abierta != null) {
+        // Una sección a la vez; «atrás» vuelve a los cuadros en vez de cerrar la ficha.
+        BackHandler { seccion = null }
+        Row(
+          Modifier.clip(RoundedCornerShape(8.dp)).clickable { seccion = null }.padding(vertical = 4.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) { Txt("‹  ${m.materia.nombre}", 13.sp, FontWeight.SemiBold, P.unaj700, maxLines = 1) }
+        when (abierta) {
+          Seccion.PARCIALES -> EditorEvaluaciones(repo, m, estado)
+          Seccion.HORARIOS -> EditorHorarios(repo, m)
+          Seccion.NOTAS -> EditorNotas(repo, m)
+          Seccion.ASISTENCIA -> EditorAsistencia(repo, m) { f -> repo.fondo.launch { repo.editarCursada(cod) { f(it).copy(estado = Estado.CURSANDO) } } }
+        }
+        return@Column
+      }
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         NumeroMateria(m.materia.codigo)
         Txt(m.materia.anio.takeIf { it > 0 }?.let { "$it.º año" } ?: (m.materia.orientacion?.let { "Optativa · $it" } ?: "Extracurricular"), 12.sp, c = P.gray600)
@@ -217,14 +244,7 @@ fun MateriaSheet(repo: Repo, m: MateriaVista, onAprobada: (String) -> Unit = {},
       if (estado == Estado.CURSANDO) {
         CampoEditable("Comisión", comision) { comision = it }
         CampoEditable("Profesor/a", profesor) { profesor = it }
-        HorizontalDivider(color = P.gray200)
-        EditorEvaluaciones(repo, m, estado)
-        HorizontalDivider(color = P.gray200)
-        EditorHorarios(repo, m)
-        HorizontalDivider(color = P.gray200)
-        EditorNotas(repo, m)
-        HorizontalDivider(color = P.gray200)
-        EditorAsistencia(repo, m) { c -> scope.launch { repo.guardarCursada(c.copy(estado = Estado.CURSANDO)) } }
+        MenuSecciones(repo, m) { seccion = it.name }
       }
 
       if (estado == Estado.REGULAR) {
@@ -237,9 +257,69 @@ fun MateriaSheet(repo: Repo, m: MateriaVista, onAprobada: (String) -> Unit = {},
   }
 }
 
+private enum class Seccion(val titulo: String) { PARCIALES("Parciales"), HORARIOS("Horarios"), NOTAS("Notas"), ASISTENCIA("Asistencia") }
+
+/** Cuadros de la materia en curso: cada uno resume su sección y la abre al tocarlo. */
+@Composable
+private fun MenuSecciones(repo: Repo, m: MateriaVista, onAbrir: (Seccion) -> Unit) {
+  val todos by repo.eventos.collectAsStateWithLifecycle(emptyList())
+  val desde = System.currentTimeMillis() - 3_600_000
+  val proximas = todos.filter { it.codigo == m.materia.codigo && it.tipo != TipoEvento.TRAMITE && it.fechaHora >= desde }
+  val minimo = repo.plan.asistenciaMinima
+  val a = m.asistencia
+  val restantes = a.faltasRestantes(minimo)
+  val h = m.horarios.sortedWith(compareBy({ it.diaSemana }, { it.inicio }))
+  val ps = parciales(m.notas)
+  val tps = m.notas.filter { it.tipo == TipoNota.TP }.map { it.valor }
+  val cuadros = listOf(
+    Triple(Seccion.PARCIALES, if (proximas.isEmpty()) "—" else "${proximas.size} ${if (proximas.size == 1) "fecha" else "fechas"}",
+      proximas.firstOrNull()?.let { e -> "${e.titulo} · ${enDias(e.fechaHora.aFecha().toLocalDate())}" to e.tipo.filtro().texto }
+        ?: ("Sin fechas cargadas" to P.gray600)),
+    Triple(Seccion.HORARIOS, if (h.isEmpty()) "—" else diasDe(h),
+      (if (h.isEmpty()) "Sin cargar" else "${hhmm(h.first().inicio)} a ${hhmm(h.first().fin)}") to P.gray600),
+    Triple(Seccion.NOTAS,
+      when {
+        ps.isNotEmpty() -> ps.takeLast(3).joinToString(" · ") { it.vigente.nota() }
+        tps.isNotEmpty() -> tps.takeLast(3).joinToString(" · ") { it.nota() }
+        else -> "—"
+      },
+      when {
+        ps.isNotEmpty() -> "Promedio ${ps.map { it.vigente }.average().nota()}" + if (ps.any { it.recuperatorio != null && it.original != null }) " · con recuperatorio" else ""
+        tps.isNotEmpty() -> "Trabajos prácticos"
+        else -> "Sin notas cargadas"
+      } to P.gray600),
+    Triple(Seccion.ASISTENCIA, a.pct?.let { "$it %" } ?: "—",
+      when {
+        restantes != null -> textoFaltas(restantes) to colorFaltas(restantes).second
+        m.cursada?.inicioCursada == null -> "Cargá inicio y fin de cursada" to P.gray600
+        m.horarios.isEmpty() -> "Cargá los horarios para contar las clases" to P.amber800
+        m.cursada?.finCursada == null -> "Cargá la fecha de fin" to P.gray600
+        else -> "No hay clases en ese período" to P.gray600
+      }),
+  )
+  cuadros.chunked(2).forEach { fila ->
+    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+      fila.forEach { (s, valor, detalle) ->
+        Column(
+          Modifier.weight(1f).fillMaxHeight().heightIn(min = 108.dp).clip(RoundedCornerShape(16.dp)).background(P.gray50)
+            .clickable { onAbrir(s) }.padding(14.dp),
+          verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            Txt(s.titulo, 12.sp, FontWeight.SemiBold, P.gray600, Modifier.weight(1f))
+            Txt("›", 16.sp, FontWeight.Bold, P.gray400)
+          }
+          Txt(valor, 18.sp, FontWeight.Bold, maxLines = 1)
+          Txt(detalle.first, 11.sp, FontWeight.Medium, detalle.second, maxLines = 2)
+        }
+      }
+    }
+  }
+}
+
 /** Asistencia por fechas: cada clase entre inicio y fin cuenta como presente; tocá una fecha para cambiarla. */
 @Composable
-private fun EditorAsistencia(repo: Repo, m: MateriaVista, onCursada: (Cursada) -> Unit) {
+private fun EditorAsistencia(repo: Repo, m: MateriaVista, onCursada: ((Cursada) -> Cursada) -> Unit) {
   val scope = rememberCoroutineScope()
   val c = m.cursada ?: Cursada(m.materia.codigo)
   val a = m.asistencia
@@ -256,15 +336,15 @@ private fun EditorAsistencia(repo: Repo, m: MateriaVista, onCursada: (Cursada) -
   Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
     Txt("Cursada", 12.sp, c = P.gray600)
     FechaBoton("Inicio", c.inicioCursada?.let(LocalDate::ofEpochDay), LocalDate.of(hoy.year, if (primerCuatri) 3 else 8, if (primerCuatri) 16 else 17)) {
-      onCursada(c.copy(inicioCursada = it.toEpochDay()))
+      d -> onCursada { it.copy(inicioCursada = d.toEpochDay()) }
     }
     FechaBoton("Fin", c.finCursada?.let(LocalDate::ofEpochDay), LocalDate.of(hoy.year, if (primerCuatri) 7 else 12, if (primerCuatri) 4 else 5)) {
-      onCursada(c.copy(finCursada = it.toEpochDay()))
+      d -> onCursada { it.copy(finCursada = d.toEpochDay()) }
     }
   }
   when {
     c.inicioCursada == null -> Txt("Elegí la fecha de inicio: recorremos tus horarios, contamos cada clase como presente y vos solo marcás las faltas.", 11.sp, c = P.gray600)
-    m.horarios.isEmpty() -> Txt("Cargá los horarios de arriba para que podamos contar las clases.", 11.sp, c = P.amber800)
+    m.horarios.isEmpty() -> Txt("Cargá los días y horas en «Horarios» para que podamos contar las clases.", 11.sp, c = P.amber800)
     a.fechas.isEmpty() && a.futuras.isEmpty() -> Txt("No hay clases en el período elegido.", 11.sp, c = P.gray600)
     else -> {
       val cod = m.materia.codigo
@@ -463,24 +543,72 @@ private fun HoraBoton(v: LocalDateTime, onChange: (LocalDateTime) -> Unit) {
 @Composable
 private fun EditorNotas(repo: Repo, m: MateriaVista) {
   val scope = rememberCoroutineScope()
+  val ps = parciales(m.notas)
+  val tps = m.notas.filter { it.tipo == TipoNota.TP }
+  val quitar = { n: Nota -> scope.launch { repo.borrarNota(n) }; Unit }
   Txt("Notas de parciales y TPs", 13.sp, FontWeight.SemiBold)
-  m.notas.forEach { n ->
-    Row(verticalAlignment = Alignment.CenterVertically) {
-      Txt("${n.tipo.name.lowercase().cap()} · ${n.valor.nota()}", 13.sp, modifier = Modifier.weight(1f))
-      TextButton({ scope.launch { repo.borrarNota(n) } }) { Text("Quitar") }
+  if (ps.isNotEmpty() || tps.isNotEmpty()) Lista {
+    ps.forEach { p ->
+      val o = p.original
+      val r = p.recuperatorio
+      if (o != null) Fila {
+        Txt("Parcial ${p.numero}", 13.sp, modifier = Modifier.weight(1f))
+        if (r != null) {
+          Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Txt(o.valor.nota(), 13.sp, c = P.gray500, tachado = true)
+            Txt("→ ${r.valor.nota()}", 13.sp, FontWeight.SemiBold)
+          }
+        } else Txt(o.valor.nota(), 13.sp, FontWeight.SemiBold)
+        // Sin su parcial, el recuperatorio pasaría a recuperar otro: se van juntos.
+        BotonQuitar { quitar(o); r?.let(quitar) }
+      }
+      if (r != null) Fila {
+        Txt(if (o != null) "↳ Recuperatorio del parcial ${p.numero}" else "Recuperatorio", 12.sp, c = P.gray600, modifier = Modifier.weight(1f))
+        Txt(r.valor.nota(), 13.sp, FontWeight.SemiBold)
+        BotonQuitar { quitar(r) }
+      }
+    }
+    tps.forEach { t ->
+      Fila {
+        Txt("TP", 13.sp, modifier = Modifier.weight(1f))
+        Txt(t.valor.nota(), 13.sp, FontWeight.SemiBold)
+        BotonQuitar { quitar(t) }
+      }
     }
   }
   var tipo by remember { mutableStateOf(TipoNota.PARCIAL) }
   var valor by remember { mutableStateOf("") }
+  var recupera by remember { mutableStateOf<Long?>(null) }
+  // Parciales que todavía se pueden recuperar; proponemos el de nota más baja.
+  val libres = ps.filter { it.original != null && it.recuperatorio == null }
+  val elegido = recupera?.takeIf { id -> libres.any { it.original?.id == id } } ?: libres.minByOrNull { it.vigente }?.original?.id
   Opciones(listOf(TipoNota.PARCIAL to "Parcial", TipoNota.RECUPERATORIO to "Recuperatorio", TipoNota.TP to "TP"), tipo) { tipo = it }
+  val esRecu = tipo == TipoNota.RECUPERATORIO
+  if (esRecu) {
+    when {
+      ps.none { it.original != null } -> Txt("Primero cargá la nota del parcial que vas a recuperar.", 11.sp, c = P.amber800)
+      libres.isEmpty() -> Txt("Todos los parciales ya tienen su recuperatorio.", 11.sp, c = P.amber800)
+      else -> {
+        Txt("¿Qué parcial recupera? La nota del recuperatorio reemplaza a la del parcial.", 12.sp, c = P.gray600)
+        Opciones(libres.map { it.original!!.id to "Parcial ${it.numero} · ${it.original.valor.nota()}" }, elegido) { recupera = it }
+      }
+    }
+  }
+  val listo = notaValida(valor, 1) != null && (!esRecu || elegido != null)
   Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     Campo("Nota (1 a 10)", valor, true, Modifier.weight(1f), errorNota(valor, 1)) { valor = filtrarNota(it) }
     OutlinedButton({
-      notaValida(valor, 1)?.let { v -> scope.launch { repo.agregarNota(Nota(codigo = m.materia.codigo, tipo = tipo, valor = v)) } }
-      valor = ""
-    }, enabled = notaValida(valor, 1) != null) { Text("Agregar") }
+      notaValida(valor, 1)?.let { v ->
+        scope.launch { repo.agregarNota(Nota(codigo = m.materia.codigo, tipo = tipo, valor = v, recupera = if (esRecu) elegido else null)) }
+      }
+      valor = ""; recupera = null
+    }, enabled = listo) { Text("Agregar") }
   }
 }
+
+@Composable
+private fun BotonQuitar(onClick: () -> Unit) =
+  Txt("Quitar", 12.sp, FontWeight.SemiBold, P.unaj700, Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(start = 12.dp, top = 6.dp, bottom = 6.dp))
 
 /* ---------------- Notas: escala de 1 a 10 ---------------- */
 

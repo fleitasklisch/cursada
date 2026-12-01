@@ -46,6 +46,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.fleitasklisch.cursada.R
 import io.github.fleitasklisch.cursada.data.db.Estado
+import io.github.fleitasklisch.cursada.data.db.Horario
+import io.github.fleitasklisch.cursada.data.enumerar
 import io.github.fleitasklisch.cursada.ui.theme.Base
 import io.github.fleitasklisch.cursada.ui.theme.Paleta as P
 import java.time.LocalDateTime
@@ -57,6 +59,13 @@ fun String.cap() = replaceFirstChar { it.titlecase(ES) }
 fun hhmm(min: Int) = "%02d:%02d".format(min / 60, min % 60)
 fun LocalDateTime.fmt(p: String) = format(DateTimeFormatter.ofPattern(p, ES))
 val DIAS = listOf("Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom")
+
+/** Correlativas que faltan, por número de materia: «Correlativas: 2 y 4». */
+fun textoCorrelativas(codigos: List<String>) =
+  "Correlativas: " + codigos.sortedWith(compareBy({ it.toIntOrNull() ?: Int.MAX_VALUE }, { it })).enumerar()
+
+/** Días de cursada sin repetir y en orden de la semana: «Lun, Mié y Vie». */
+fun diasDe(h: List<Horario>) = h.map { it.diaSemana }.distinct().sorted().map { DIAS[it - 1] }.enumerar()
 fun Double.nota() = if (this % 1.0 == 0.0) "%.0f".format(this) else "%.1f".format(ES, this)
 
 val SemiBold = FontWeight.SemiBold

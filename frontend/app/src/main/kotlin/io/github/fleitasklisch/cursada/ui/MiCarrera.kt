@@ -178,7 +178,7 @@ private data class FechaClave(val dia: LocalDate, val filtro: Filtro, val titulo
 fun resumenHorario(m: MateriaVista): String {
   val h = m.horarios
   if (h.isEmpty()) return ""
-  val dias = h.joinToString(" y ") { DIAS[it.diaSemana - 1] }
+  val dias = diasDe(h)
   val lugar = h.map { if (it.modalidad == Modalidad.VIRTUAL) "Virtual" else it.aula }.filter { it.isNotBlank() }.distinct().joinToString(" / ")
   return listOf(dias, hhmm(h.first().inicio), lugar).filter { it.isNotBlank() }.joinToString(" · ")
 }
@@ -195,7 +195,7 @@ private fun detallePlan(m: MateriaVista): String {
     Estado.PENDIENTE -> if (m.disponible) listOfNotNull(
       m.materia.horas?.let { "$it h semanales" }, m.materia.horasTotales?.let { "$it h totales" }, m.materia.orientacion,
     ).joinToString(" · ")
-    else "Te falta aprobar/regularizar: " + m.faltan.take(6).joinToString(", ") + if (m.faltan.size > 6) " y ${m.faltan.size - 6} más" else ""
+    else textoCorrelativas(m.faltan)
   }
 }
 

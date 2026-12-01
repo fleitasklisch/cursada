@@ -8,6 +8,7 @@ import io.github.fleitasklisch.cursada.data.db.Estado
 import io.github.fleitasklisch.cursada.data.db.Evento
 import io.github.fleitasklisch.cursada.data.db.Horario
 import io.github.fleitasklisch.cursada.data.db.Nota
+import io.github.fleitasklisch.cursada.data.db.TipoNota
 import io.github.fleitasklisch.cursada.data.db.Perfil
 import io.github.fleitasklisch.cursada.data.db.Recordatorio
 import io.github.fleitasklisch.cursada.data.db.TipoEvento
@@ -17,7 +18,12 @@ import io.github.fleitasklisch.cursada.data.plan.PlanEstudios
 import io.github.fleitasklisch.cursada.data.plan.PlanLoader
 import io.github.fleitasklisch.cursada.notif.Sincronizador
 import io.github.fleitasklisch.cursada.data.db.Backup
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.coroutines.flow.combine
 import java.time.Instant
@@ -182,6 +188,18 @@ class Repo(private val context: Context) {
 
   suspend fun guardarPerfil(p: Perfil) = cambio { dao.guardarPerfil(p) }
   suspend fun guardarCursada(c: Cursada) = cambio { dao.guardarCursada(c) }
+
+  /**
+   * Aplica el cambio sobre lo que está guardado ahora, no sobre una copia que la pantalla leyó antes:
+   * así cerrar la ficha no pisa las fechas de cursada que se cargaron mientras estaba abierta.
+   */
+  suspend fun editarCursada(codigo: String, f: (Cursada) -> Cursada) = cambio {
+    cursadaLock.withLock { dao.guardarCursada(f(dao.cursadaAhora(codigo) ?: Cursada(codigo))) }
+  }
+  private val cursadaLock = Mutex()
+
+  /** Para guardados que tienen que terminar aunque la pantalla que los pidió ya se haya cerrado. */
+  val fondo = CoroutineScope(SupervisorJob() + Dispatchers.Default)
   suspend fun agregarHorario(h: Horario) = cambio { dao.insertarHorario(h) }
   suspend fun borrarHorario(h: Horario) = cambio { dao.borrarHorario(h) }
   suspend fun agregarNota(n: Nota) = cambio { dao.insertarNota(n) }
@@ -296,6 +314,34 @@ fun ocurrenciaVigente(h: Horario, desde: LocalDateTime): Pair<LocalDateTime, Loc
   }
   return d.atStartOfDay().plusMinutes(h.inicio.toLong()) to d.atStartOfDay().plusMinutes(h.fin.toLong())
 }
+
+/** Un parcial con la nota que cuenta: si se recuperó, la del recuperatorio. [original] es null en un recuperatorio suelto. */
+data class Parcial(val numero: Int, val original: Nota?, val recuperatorio: Nota?) {
+  val vigente: Double get() = recuperatorio?.valor ?: original!!.valor
+}
+
+/**
+ * Empareja parciales y recuperatorios. Cada recuperatorio reemplaza al parcial que indica [Nota.recupera];
+ * los que no lo indican (de un backup anterior a la v6) toman el parcial más bajo sin recuperar entre los cargados
+ * antes que ellos, para que un parcial nuevo no les cambie el destino.
+ */
+fun parciales(notas: List<Nota>): List<Parcial> {
+  val orden = compareBy<Nota>({ it.fecha }, { it.id })
+  val ps = notas.filter { it.tipo == TipoNota.PARCIAL }.sortedWith(orden)
+  val asignado = mutableMapOf<Long, Nota>()
+  val sueltos = mutableListOf<Nota>()
+  // Primero los que dicen qué parcial recuperan, así los demás no les ganan ese parcial.
+  val vinculado = { r: Nota -> ps.any { it.id == r.recupera } }
+  notas.filter { it.tipo == TipoNota.RECUPERATORIO }.sortedWith(compareBy<Nota> { !vinculado(it) }.then(orden)).forEach { r ->
+    val destino = ps.firstOrNull { it.id == r.recupera && it.id !in asignado }
+      ?: ps.filter { it.id !in asignado && it.fecha <= r.fecha }.minByOrNull { it.valor }
+    if (destino != null) asignado[destino.id] = r else sueltos += r
+  }
+  return ps.mapIndexed { i, p -> Parcial(i + 1, p, asignado[p.id]) } + sueltos.map { Parcial(0, null, it) }
+}
+
+/** «Mié», «Mié y Vie», «Lun, Mié y Vie». */
+fun List<String>.enumerar(): String = if (size <= 1) joinToString("") else dropLast(1).joinToString(", ") + " y " + last()
 
 fun Long.aFecha(): LocalDateTime = LocalDateTime.ofInstant(Instant.ofEpochMilli(this), ZoneId.systemDefault())
 fun LocalDateTime.aMillis(): Long = atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()

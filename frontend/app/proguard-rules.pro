@@ -9,3 +9,8 @@
     *** Companion;
     kotlinx.serialization.KSerializer serializer(...);
 }
+
+# Glance guarda qué receiver corresponde a cada widget por el nombre de la clase. Si R8 fusiona
+# los GlanceAppWidget (todos heredan de WidgetUnaj), updateAll() de uno pinta a los demás con su contenido.
+-keep class * extends androidx.glance.appwidget.GlanceAppWidget
+-keep class * extends androidx.glance.appwidget.GlanceAppWidgetReceiver

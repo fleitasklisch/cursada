@@ -14,6 +14,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.painterResource
 import io.github.fleitasklisch.cursada.R
 import io.github.fleitasklisch.cursada.data.db.Perfil
+import io.github.fleitasklisch.cursada.data.enumerar
+import io.github.fleitasklisch.cursada.data.enumerar
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -278,7 +280,7 @@ private fun TarjetaMeta(resumen: Resumen, materias: List<MateriaVista>, plan: Pl
     )
     if (m.reparto.isNotEmpty()) {
       Espacio(h = 4)
-      Txt("Por ejemplo: " + m.reparto.joinToString(" y ") { (n, nota) -> "$n con $nota" } + ".", 12.sp, c = P.gray600)
+      Txt("Por ejemplo: " + m.reparto.map { (n, nota) -> "$n con $nota" }.enumerar() + ".", 12.sp, c = P.gray600)
     }
     if (nec != null) {
       Espacio(h = 16)

@@ -82,6 +82,8 @@ data class Nota(
   val tipo: TipoNota = TipoNota.PARCIAL,
   val valor: Double,
   val fecha: Long = System.currentTimeMillis(),
+  /** Solo en recuperatorios: id de la nota del parcial que recupera (su nota reemplaza a la del parcial). */
+  val recupera: Long? = null,
 )
 
 enum class TipoEvento { PARCIAL, ENTREGA, FINAL, TRAMITE }
@@ -132,6 +134,7 @@ interface UnajDao {
   @Query("SELECT * FROM cursada") fun cursadas(): Flow<List<Cursada>>
   @Query("SELECT * FROM cursada") suspend fun cursadasAhora(): List<Cursada>
   @Query("SELECT * FROM cursada WHERE codigo = :codigo") fun cursada(codigo: String): Flow<Cursada?>
+  @Query("SELECT * FROM cursada WHERE codigo = :codigo") suspend fun cursadaAhora(codigo: String): Cursada?
   @Upsert suspend fun guardarCursada(c: Cursada)
 
   /** Promedio automático: solo finales aprobados con nota. */
@@ -198,7 +201,7 @@ interface UnajDao {
 
 @Database(
   entities = [Perfil::class, Cursada::class, Horario::class, Nota::class, Evento::class, Recordatorio::class, Asistencia::class],
-  version = 5,
+  version = 6,
   exportSchema = false,
 )
 abstract class UnajDb : RoomDatabase() {
@@ -235,12 +238,24 @@ abstract class UnajDb : RoomDatabase() {
     }
   }
 
+  /** v6: el recuperatorio indica qué parcial recupera. */
+  object V5_V6 : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+      db.execSQL("ALTER TABLE nota ADD COLUMN recupera INTEGER")
+      // Los recuperatorios que ya existían recuperan el parcial más bajo cargado antes que ellos.
+      db.execSQL(
+        "UPDATE nota SET recupera = (SELECT p.id FROM nota p WHERE p.codigo = nota.codigo AND p.tipo = 'PARCIAL' " +
+          "AND p.fecha <= nota.fecha ORDER BY p.valor, p.fecha LIMIT 1) WHERE tipo = 'RECUPERATORIO'",
+      )
+    }
+  }
+
   abstract fun dao(): UnajDao
 
   companion object {
     @Volatile private var instancia: UnajDb? = null
     fun get(context: Context): UnajDb = instancia ?: synchronized(this) {
-      instancia ?: Room.databaseBuilder(context.applicationContext, UnajDb::class.java, "unaj.db").addMigrations(V1_V2, V2_V3, V3_V4, V4_V5).build().also { instancia = it }
+      instancia ?: Room.databaseBuilder(context.applicationContext, UnajDb::class.java, "unaj.db").addMigrations(V1_V2, V2_V3, V3_V4, V4_V5, V5_V6).build().also { instancia = it }
     }
   }
 }

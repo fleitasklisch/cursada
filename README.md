@@ -44,7 +44,7 @@ App para Android que te ayuda a organizar la Licenciatura en Economía de la Uni
 - **Próxima fecha importante:** prioriza los finales.
 - **Cursando ahora:** las materias en curso con su horario y modalidad.
 - **Plan de estudios:** las materias por año (1.º a 5.º), más Optativas y Extracurriculares. Al abrir la app se muestra el primer año que todavía tiene materias sin aprobar.
-  - Cada materia muestra su número, su estado y, si está bloqueada, qué correlativas te faltan («Te falta aprobar/regularizar: 8, 9»).
+  - Cada materia muestra su número, su estado y, si está bloqueada, qué correlativas te faltan, por número («Correlativas: 2 y 4»).
 
 ### Festejos
 Cuando marcás una materia como **Aprobada** y cerrás su ficha, la app festeja con confeti hecho de las formas del logo: cuadraditos, puntos, anillos «C» y tiras, en los colores de la app. Hay tres niveles:
@@ -90,15 +90,19 @@ Se abre tocando cualquier materia.
 - **Nota final:** cuando la materia está Aprobada. Tiene que estar entre 4 y 10; no deja cargar una nota fuera de rango.
 - **Cuando está Cursando:**
   - **Comisión y Profesor/a:** se ven como texto. Al tocarlos se vuelven un campo editable.
+  - **Cuatro cuadros, una sección por vez:** Parciales, Horarios, Notas y Asistencia. Cada cuadro muestra un resumen (la próxima fecha, los días de cursada, las últimas notas, el porcentaje y las faltas que quedan) y al tocarlo abre solo esa sección. «‹» o el botón atrás vuelven a los cuadros.
   - **Parciales, entregas y finales:** las fechas de esa materia con cuenta regresiva («En 3 días»). «+ Agregar» abre el formulario con la materia ya elegida.
   - **Horarios:** día, hora de inicio y fin, y modalidad **Presencial** (con aula) o **Virtual** (sin aula ni plataforma).
-  - **Notas de parciales, recuperatorios y TPs:** de 1 a 10.
+  - **Notas de parciales, recuperatorios y TPs:** de 1 a 10. Los parciales se numeran en el orden en que los cargás.
+    - **Recuperatorios:** al cargar uno elegís qué parcial recupera (se propone el de nota más baja). Su nota reemplaza a la del parcial en el cuadro de Notas, en la tarjeta de la materia y en el promedio, y el parcial se ve como «~~3~~ → 7».
+    - Cada parcial admite un recuperatorio. Quitar un parcial quita también su recuperatorio.
   - **Asistencia:**
     - Elegís las fechas de inicio y fin de la cursada. La app recorre tus horarios y cuenta cada clase como **presente**, así que solo marcás las excepciones.
     - Las **clases que ya pasaron** se cambian tocándolas: Presente → Ausente → Sin clase.
     - Las **próximas clases** solo pueden quedar *Pendiente* o *Sin clase*, por ejemplo un feriado o un paro. Si una queda en «Sin clase», ese día no te llega la notificación.
     - Si no cargaste fecha de fin, se muestran las próximas 4 semanas.
     - **Cuántas veces más podés faltar:** con la fecha de fin cargada, la app cuenta todas las clases de la cursada (menos las «sin clase») y te dice cuántas faltas te quedan antes de quedar libre. Verde si te sobran, ámbar si quedan 1 o 2, rojo si no podés faltar más.
+- **Guardado:** las fechas, la asistencia, los horarios y las notas se guardan apenas los cargás. Al cerrar la ficha se guardan el estado, la comisión y el profesor sobre lo que ya está en la base, así que nunca se pisan las fechas de cursada.
 - **Cuando está Regular:**
   - **Quedaste regular el:** al pasar a Regular se propone el fin de la cursada (o hoy) y se puede cambiar.
   - **Vencimiento:** la regularidad dura 4 cuatrimestres. La app muestra la fecha y cuánto falta, y avisa 90, 30 y 7 días antes y el mismo día.
@@ -301,6 +305,8 @@ cd frontend
 
 El build de release (`assembleRelease`) usa R8 para achicar el APK y necesita las variables de firma de [Releases y actualizaciones](#releases-y-actualizaciones). Sin ellas, sale sin firmar.
 
+`proguard-rules.pro` conserva las clases de los widgets (`GlanceAppWidget` y sus receivers). Glance identifica cada widget por el nombre de su clase; si R8 las fusiona en una sola, todos los widgets terminan mostrando el mismo contenido.
+
 ### Instalar en el teléfono (depuración inalámbrica)
 
 1. En el teléfono, activá **Opciones de desarrollador** › **Depuración inalámbrica**.
@@ -413,14 +419,14 @@ Todas las versiones tienen que firmarse **con la misma clave**. Si no, Android n
 
 ## Base de datos
 
-Es Room, archivo `unaj.db`, **versión 5**.
+Es Room, archivo `unaj.db`, **versión 6**.
 
 | Tabla | Contenido |
 |---|---|
 | `perfil` | `nombre`, `anioIngreso`, `promedioObjetivo`, `intermedioTramitado`, `tituloTramitado` (una sola fila, `id = 1`) |
 | `cursada` | Por materia: `estado` (PENDIENTE/CURSANDO/REGULAR/APROBADA), `notaFinal`, `fechaAprobacion`, `comision`, `profesor`, `periodo`, `inicioCursada`, `finCursada`, `fechaRegularidad` (epochDay), `finalesDesaprobados` |
 | `horario` | `codigo`, `diaSemana` (1 = lunes … 7 = domingo), `inicio`/`fin` (minutos desde las 00:00), `aula`, `modalidad` (PRESENCIAL/VIRTUAL) |
-| `nota` | Parciales, recuperatorios y TPs: `codigo`, `tipo`, `valor`, `fecha` |
+| `nota` | Parciales, recuperatorios y TPs: `codigo`, `tipo`, `valor`, `fecha`, `recupera` (en un recuperatorio, el `id` del parcial que reemplaza) |
 | `evento` | Parciales, entregas, finales y trámites del calendario: `titulo`, `tipo` (PARCIAL/ENTREGA/FINAL/TRAMITE), `fechaHora`, `codigo`, `lugar` |
 | `recordatorio` | `titulo`, `detalle`, `fechaHora`, `hecho`, `codigo` |
 | `asistencia` | Excepciones por fecha: `codigo` + `fecha` (epochDay), `estado` (PRESENTE/AUSENTE/SIN_CLASE) |
@@ -433,6 +439,7 @@ Las migraciones están en `data/db/Db.kt` y conservan los datos existentes.
 - **2 → 3:** `perfil.promedioObjetivo`.
 - **3 → 4:** `perfil.intermedioTramitado` y `perfil.tituloTramitado`.
 - **4 → 5:** `cursada.fechaRegularidad` y `cursada.finalesDesaprobados`. Las materias que ya estaban regulares toman su fin de cursada como fecha de regularidad.
+- **5 → 6:** `nota.recupera`. Cada recuperatorio que ya existía queda asociado al parcial de nota más baja de esa materia cargado antes que él.
 
 Para agregar un campo:
 1. Sumalo a la entidad con un valor por defecto.

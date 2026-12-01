@@ -27,7 +27,7 @@ import io.github.fleitasklisch.cursada.data.aFecha
 import io.github.fleitasklisch.cursada.data.db.Estado
 import io.github.fleitasklisch.cursada.data.db.Evento
 import io.github.fleitasklisch.cursada.data.db.Modalidad
-import io.github.fleitasklisch.cursada.data.db.TipoNota
+import io.github.fleitasklisch.cursada.data.parciales
 import io.github.fleitasklisch.cursada.data.plan.PlanEstudios
 import io.github.fleitasklisch.cursada.data.db.TipoEvento
 import io.github.fleitasklisch.cursada.data.enDias
@@ -79,7 +79,7 @@ fun Asignaturas(plan: PlanEstudios, materias: List<MateriaVista>, eventos: List<
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
               Txt(m.materia.nombre, 13.sp, SemiBold)
               Txt(
-                if (!m.disponible) "Te faltan: " + m.faltan.take(6).joinToString(", ") + if (m.faltan.size > 6) "…" else ""
+                if (!m.disponible) textoCorrelativas(m.faltan)
                 else if (m.materia.anio > 0) "${m.materia.anio}.º año" else "Extracurricular / optativa",
                 11.sp, c = if (m.disponible) P.gray600 else P.red700,
               )
@@ -122,7 +122,7 @@ private fun TarjetaAsignatura(plan: PlanEstudios, m: MateriaVista, proximo: Even
       val h = m.horarios
       Txt(
         if (h.isEmpty()) "Sin horario · tocá para cargarlo"
-        else h.joinToString(" y ") { DIAS[it.diaSemana - 1] } + " · ${hhmm(h.first().inicio)} a ${hhmm(h.first().fin)}" +
+        else diasDe(h) + " · ${hhmm(h.first().inicio)} a ${hhmm(h.first().fin)}" +
           h.map { if (it.modalidad == Modalidad.VIRTUAL) "Virtual" else it.aula }.filter { it.isNotBlank() }.distinct().joinToString(" / ").let { if (it.isBlank()) "" else " · $it" },
         12.sp, c = P.gray700,
       )
@@ -139,7 +139,7 @@ private fun TarjetaAsignatura(plan: PlanEstudios, m: MateriaVista, proximo: Even
           )
         }
       }
-      val parciales = m.notas.filter { it.tipo != TipoNota.TP }.map { it.valor.nota() }
+      val parciales = parciales(m.notas).map { it.vigente.nota() }
       Metrica("Parciales", (parciales + List((2 - parciales.size).coerceAtLeast(0)) { "—" }).joinToString(" · "), Modifier.weight(1f))
     }
     Espacio(h = 12)
