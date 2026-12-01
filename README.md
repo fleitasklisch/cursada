@@ -5,7 +5,7 @@ App para Android que te ayuda a organizar la Licenciatura en Economía de la Uni
 > **App no oficial.** La armó un alumno para organizarse mejor con la cursada. No la hizo ni la respalda nadie de la UNAJ. Para fechas, inscripciones y trámites, chequeá siempre la info oficial de la universidad.
 
 - **Funciona sin internet:** no tiene cuenta ni servidor. La única conexión es para consultar si hay una versión nueva en los releases de GitHub, y se puede apagar.
-- **Descarga:** el APK de cada versión está en [Releases](https://github.com/fleitasklisch/cursada-economia/releases).
+- **Descarga:** [cursada.apk](https://github.com/fleitasklisch/cursada-economia/releases/latest/download/cursada.apk) baja directo la última versión. El APK de cada versión está en [Releases](https://github.com/fleitasklisch/cursada-economia/releases).
 - **Tus datos quedan en tu teléfono** (SQLite interno). Solo salen si vos exportás un backup.
 
 ---
@@ -333,7 +333,7 @@ Instalar encima de una versión anterior (`-r`) **conserva los datos**: Room apl
 - **`main`:** cada push (o merge de `dev`) dispara la Action [`release.yml`](.github/workflows/release.yml). La Action:
   1. compila el APK de release firmado y con R8;
   2. le pone la versión `v<cursada.version>.<número de build>` (por ejemplo `v1.0.3`);
-  3. crea el release en GitHub con el APK `cursada-v1.0.3.apk` y notas en español: las viñetas («- …») de la descripción de cada commit desde el release anterior (si ninguno tiene viñetas, los títulos). Para que un cambio aparezca en las notas, escribilo como viñeta en el commit.
+  3. crea el release en GitHub con el APK dos veces: `cursada-v1.0.3.apk` y una copia `cursada.apk`, de nombre fijo, para que `releases/latest/download/cursada.apk` siempre baje la última. Las notas van en español: las viñetas («- …») de la descripción de cada commit desde el release anterior (si ninguno tiene viñetas, los títulos). Para que un cambio aparezca en las notas, escribilo como viñeta en el commit.
 
 También se puede lanzar a mano desde la pestaña **Actions › Release APK › Run workflow**.
 
