@@ -1,0 +1,284 @@
+package ar.edu.unaj.economia.data
+
+import android.content.Context
+import ar.edu.unaj.economia.data.db.Asistencia
+import ar.edu.unaj.economia.data.db.Cursada
+import ar.edu.unaj.economia.data.db.EstadoAsistencia
+import ar.edu.unaj.economia.data.db.Estado
+import ar.edu.unaj.economia.data.db.Evento
+import ar.edu.unaj.economia.data.db.Horario
+import ar.edu.unaj.economia.data.db.Nota
+import ar.edu.unaj.economia.data.db.Perfil
+import ar.edu.unaj.economia.data.db.Recordatorio
+import ar.edu.unaj.economia.data.db.TipoEvento
+import ar.edu.unaj.economia.data.db.UnajDb
+import ar.edu.unaj.economia.data.plan.Materia
+import ar.edu.unaj.economia.data.plan.PlanEstudios
+import ar.edu.unaj.economia.data.plan.PlanLoader
+import ar.edu.unaj.economia.notif.Sincronizador
+import ar.edu.unaj.economia.data.db.Backup
+import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.json.Json
+import kotlinx.coroutines.flow.combine
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+
+data class MateriaVista(
+  val materia: Materia,
+  val cursada: Cursada?,
+  val estado: Estado,
+  val faltan: List<String>, // correlativas que todavía no están regularizadas/aprobadas
+  val horarios: List<Horario>,
+  val notas: List<Nota>,
+  val asistencia: Asis,
+) {
+  val disponible: Boolean get() = faltan.isEmpty()
+}
+
+/** Asistencia calculada: cada clase entre inicio y fin de cursada cuenta como presente salvo excepción marcada. */
+data class Asis(
+  val fechas: List<Pair<LocalDate, EstadoAsistencia?>>,
+  /** Clases que todavía no empezaron (más cercana primero): solo pueden quedar pendientes o «sin clase». */
+  val futuras: List<Pair<LocalDate, EstadoAsistencia?>> = emptyList(),
+) {
+  val presentes = fechas.count { (it.second ?: EstadoAsistencia.PRESENTE) == EstadoAsistencia.PRESENTE }
+  val ausentes = fechas.count { it.second == EstadoAsistencia.AUSENTE }
+  val sinClase = fechas.count { it.second == EstadoAsistencia.SIN_CLASE }
+  val pct: Int? = (presentes + ausentes).takeIf { it > 0 }?.let { presentes * 100 / it }
+}
+
+fun calcularAsistencia(c: Cursada?, horarios: List<Horario>, registros: List<Asistencia>, ahora: LocalDateTime = LocalDateTime.now()): Asis {
+  val regs = registros.associateBy { it.fecha }
+  val hoy = ahora.toLocalDate()
+  val fechas = mutableSetOf<LocalDate>()
+  val futuras = mutableSetOf<LocalDate>()
+  val inicio = c?.inicioCursada?.let(LocalDate::ofEpochDay)
+  if (inicio != null) {
+    // Sin fecha de fin mostramos las próximas 4 semanas.
+    val fin = c.finCursada?.let(LocalDate::ofEpochDay) ?: maxOf(inicio, hoy).plusWeeks(4)
+    var d: LocalDate = inicio
+    while (!d.isAfter(fin)) {
+      val dia = d
+      horarios.filter { it.diaSemana == dia.dayOfWeek.value }.forEach {
+        if (dia.atStartOfDay().plusMinutes(it.inicio.toLong()).isAfter(ahora)) futuras += dia else fechas += dia
+      }
+      d = d.plusDays(1)
+    }
+  }
+  futuras -= fechas
+  // Presente/ausente ya respondido desde la notificación (puede llegar 15 min antes) cuenta como clase pasada.
+  futuras.removeAll { regs[it.toEpochDay()]?.estado.let { e -> e == EstadoAsistencia.PRESENTE || e == EstadoAsistencia.AUSENTE } }
+  fechas += regs.keys.map(LocalDate::ofEpochDay).filter { !it.isAfter(hoy) && it !in futuras } // lo marcado desde notificaciones
+  return Asis(
+    fechas.sortedDescending().map { it to regs[it.toEpochDay()]?.estado },
+    futuras.sorted().map { it to regs[it.toEpochDay()]?.estado },
+  )
+}
+
+data class Resumen(
+  val perfil: Perfil,
+  val aprobadas: Int,
+  val total: Int,
+  val cursando: Int,
+  val finalesPendientes: Int,
+  val promedio: Double?,
+) {
+  val porcentaje: Int get() = if (total == 0) 0 else aprobadas * 100 / total
+}
+
+/** Une el plan estático (JSON) con los datos personales (Room). */
+class Repo(private val context: Context) {
+  val plan: PlanEstudios = PlanLoader.cargar(context)
+  val dao = UnajDb.get(context).dao()
+
+  val perfil: Flow<Perfil?> = dao.perfil()
+  val eventos = dao.eventos()
+  val recordatorios = dao.recordatorios()
+  val horarios = dao.horarios()
+
+  val materias: Flow<List<MateriaVista>> =
+    combine(dao.cursadas(), dao.horarios(), dao.notas(), dao.asistencias()) { c, h, n, a -> vistas(c, h, n, a) }
+
+  val resumen: Flow<Resumen> = combine(dao.perfil(), dao.cursadas(), dao.promedio()) { p, c, prom ->
+    resumir(p ?: Perfil(), c, prom)
+  }
+
+  fun vistas(cursadas: List<Cursada>, horarios: List<Horario>, notas: List<Nota>, asistencias: List<Asistencia>): List<MateriaVista> {
+    val porCodigo = cursadas.associateBy { it.codigo }
+    val estado = { cod: String -> estadoEfectivo(cod, porCodigo) }
+    return plan.todas.map { m ->
+      MateriaVista(
+        materia = m,
+        cursada = porCodigo[m.codigo],
+        estado = estado(m.codigo),
+        faltan = plan.correlativasDe(m).filter { estado(it) < Estado.REGULAR },
+        horarios = horarios.filter { it.codigo == m.codigo },
+        notas = notas.filter { it.codigo == m.codigo },
+        asistencia = calcularAsistencia(porCodigo[m.codigo], horarios.filter { it.codigo == m.codigo }, asistencias.filter { it.codigo == m.codigo }),
+      )
+    }
+  }
+
+  /** Las optativas I/II del plan se cumplen aprobando cualquier optativa de ese "slot". */
+  private fun estadoEfectivo(codigo: String, c: Map<String, Cursada>): Estado {
+    val propio = c[codigo]?.estado ?: Estado.PENDIENTE
+    val slot = plan.materia(codigo)?.slotOptativa ?: return propio
+    val deOptativas = plan.optativas.filter { it.slot == slot }.mapNotNull { c[it.codigo]?.estado }
+    return (deOptativas + propio).max()
+  }
+
+  fun resumir(p: Perfil, cursadas: List<Cursada>, promedio: Double?): Resumen {
+    val c = cursadas.associateBy { it.codigo }
+    val estados = plan.materias.map { estadoEfectivo(it.codigo, c) }
+    return Resumen(
+      perfil = p,
+      aprobadas = estados.count { it == Estado.APROBADA },
+      total = plan.materias.size,
+      cursando = cursadas.count { it.estado == Estado.CURSANDO },
+      finalesPendientes = cursadas.count { it.estado == Estado.REGULAR },
+      promedio = promedio,
+    )
+  }
+
+  /* ---------- Escrituras: cada cambio reprograma alarmas y refresca widgets ---------- */
+
+  private suspend fun <T> cambio(block: suspend () -> T): T = block().also { Sincronizador.refrescar(context) }
+
+  suspend fun guardarPerfil(p: Perfil) = cambio { dao.guardarPerfil(p) }
+  suspend fun guardarCursada(c: Cursada) = cambio { dao.guardarCursada(c) }
+  suspend fun agregarHorario(h: Horario) = cambio { dao.insertarHorario(h) }
+  suspend fun borrarHorario(h: Horario) = cambio { dao.borrarHorario(h) }
+  suspend fun agregarNota(n: Nota) = cambio { dao.insertarNota(n) }
+  suspend fun borrarNota(n: Nota) = cambio { dao.borrarNota(n) }
+  suspend fun guardarEvento(e: Evento) = cambio { dao.guardarEvento(e) }
+  suspend fun borrarEvento(e: Evento) = cambio { dao.borrarEvento(e) }
+  suspend fun guardarRecordatorio(r: Recordatorio) = cambio { dao.guardarRecordatorio(r) }
+  suspend fun marcarHecho(id: Long, hecho: Boolean) = cambio { dao.marcarHecho(id, hecho) }
+  suspend fun borrarRecordatorio(r: Recordatorio) = cambio { dao.borrarRecordatorio(r) }
+  suspend fun marcarAsistencia(a: Asistencia) = cambio { dao.guardarAsistencia(a) }
+  suspend fun quitarAsistencia(codigo: String, fecha: Long) = cambio { dao.borrarAsistencia(codigo, fecha) }
+
+  /* ---------- Backup (archivo .json elegido por el usuario) ---------- */
+  private val json = Json { prettyPrint = true; ignoreUnknownKeys = true; encodeDefaults = true }
+
+  suspend fun exportar(): String = json.encodeToString(
+    Backup.serializer(),
+    Backup(
+      creado = LocalDateTime.now().toString(), versionBase = 2, perfil = dao.perfilAhora(),
+      cursadas = dao.cursadasAhora(), horarios = dao.horariosAhora(), notas = dao.notasAhora(),
+      eventos = dao.eventosAhora(), recordatorios = dao.recordatoriosAhora(), asistencias = dao.asistenciasAhora(),
+    ),
+  )
+
+  /** Valida el archivo antes de tocar nada; si no es un backup de esta app, lanza una excepción. */
+  suspend fun importar(texto: String): Backup {
+    val b = json.decodeFromString(Backup.serializer(), texto)
+    require(b.app == "UNAJ Economía") { "No es un backup de esta app" }
+    cambio { dao.reemplazarTodo(b) }
+    return b
+  }
+
+  /* ---------- Lecturas para widgets y notificaciones ---------- */
+
+  private fun armar(c: List<Cursada>, h: List<Horario>, e: List<Evento>, r: List<Recordatorio>, a: List<Asistencia>): Instantanea {
+    val ahora = System.currentTimeMillis()
+    val prom = c.filter { it.estado == Estado.APROBADA }.mapNotNull { it.notaFinal }.filter { it in 1.0..10.0 }.average().takeIf { !it.isNaN() }
+    val cursando = c.filter { it.estado == Estado.CURSANDO }.map { it.codigo }.toSet()
+    return Instantanea(plan, c, h.filter { it.codigo in cursando }, e.filter { it.fechaHora >= ahora }, r.filter { !it.hecho }, a, resumir(Perfil(), c, prom))
+  }
+
+  suspend fun instantanea(): Instantanea =
+    armar(dao.cursadasAhora(), dao.horariosAhora(), dao.eventosDesde(0), dao.pendientesAhora(), dao.asistenciasAhora())
+
+  val instantaneaFlow: Flow<Instantanea> =
+    combine(dao.cursadas(), dao.horarios(), dao.eventos(), dao.recordatorios(), dao.asistencias(), ::armar)
+
+  companion object {
+    @Volatile private var instancia: Repo? = null
+    fun get(context: Context): Repo = instancia ?: synchronized(this) {
+      instancia ?: Repo(context.applicationContext).also { instancia = it }
+    }
+  }
+}
+
+/** Foto del estado actual, usada por widgets, alarmas y workers. */
+data class Instantanea(
+  val plan: PlanEstudios,
+  val cursadas: List<Cursada>,
+  val horarios: List<Horario>,
+  val eventos: List<Evento>,
+  val pendientes: List<Recordatorio>,
+  val asistencias: List<Asistencia>,
+  val resumen: Resumen,
+) {
+  fun nombre(codigo: String?) = codigo?.let { plan.materia(it)?.nombre } ?: ""
+  val proximoFinal: Evento? get() = eventos.firstOrNull { it.tipo == TipoEvento.FINAL }
+
+  /** Próximas ocurrencias de clase (a partir de ahora). */
+  fun proximasClases(desde: LocalDateTime = LocalDateTime.now()): List<Pair<LocalDateTime, Horario>> =
+    horarios.map { proximaOcurrencia(it, desde) to it }.sortedBy { it.first }
+
+  fun clasesDe(dia: LocalDate) = horarios.filter { it.diaSemana == dia.dayOfWeek.value }.sortedBy { it.inicio }
+
+  fun asistencia(codigo: String) =
+    calcularAsistencia(cursadas.find { it.codigo == codigo }, horarios.filter { it.codigo == codigo }, asistencias.filter { it.codigo == codigo })
+
+  /** (código, porcentaje) de la cursada con peor asistencia. */
+  val peorAsistencia: Pair<String, Int>?
+    get() = cursadas.filter { it.estado == Estado.CURSANDO }
+      .mapNotNull { c -> asistencia(c.codigo).pct?.let { c.codigo to it } }.minByOrNull { it.second }
+
+  fun marcada(codigo: String, fecha: LocalDate) = asistencias.any { it.codigo == codigo && it.fecha == fecha.toEpochDay() }
+}
+
+fun proximaOcurrencia(h: Horario, desde: LocalDateTime): LocalDateTime {
+  var d = desde.toLocalDate()
+  repeat(8) {
+    val t = d.atStartOfDay().plusMinutes(h.inicio.toLong())
+    if (d.dayOfWeek.value == h.diaSemana && t.isAfter(desde)) return t
+    d = d.plusDays(1)
+  }
+  return d.atStartOfDay().plusMinutes(h.inicio.toLong())
+}
+
+/** La clase en curso o la próxima (inicio, fin) contando desde [desde]. */
+fun ocurrenciaVigente(h: Horario, desde: LocalDateTime): Pair<LocalDateTime, LocalDateTime> {
+  var d = desde.toLocalDate()
+  repeat(8) {
+    val ini = d.atStartOfDay().plusMinutes(h.inicio.toLong())
+    val fin = d.atStartOfDay().plusMinutes(h.fin.toLong())
+    if (d.dayOfWeek.value == h.diaSemana && fin.isAfter(desde)) return ini to fin
+    d = d.plusDays(1)
+  }
+  return d.atStartOfDay().plusMinutes(h.inicio.toLong()) to d.atStartOfDay().plusMinutes(h.fin.toLong())
+}
+
+fun Long.aFecha(): LocalDateTime = LocalDateTime.ofInstant(Instant.ofEpochMilli(this), ZoneId.systemDefault())
+fun LocalDateTime.aMillis(): Long = atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+/**
+ * Calculadora inversa: qué promedio hace falta en las [faltan] materias que quedan
+ * para que el promedio de carrera llegue a [objetivo].
+ */
+data class Meta(val objetivo: Double, val notas: List<Double>, val faltan: Int, val notaMinima: Int) {
+  val actual: Double? = notas.takeIf { it.isNotEmpty() }?.average()
+  /** null si ya no quedan materias. */
+  val necesitas: Double? = if (faltan == 0) null else (objetivo * (notas.size + faltan) - notas.sum()) / faltan
+  val alcanzable = necesitas == null || necesitas <= 10.0 + 1e-9
+  val conAprobar = necesitas != null && necesitas <= notaMinima
+  /** Promedio final si sacás [nota] en todo lo que falta. */
+  fun finalCon(nota: Int) = (notas.sum() + nota * faltan) / (notas.size + faltan)
+
+  /** Reparto en notas enteras: (cuántas con n, n) y (cuántas con n+1, n+1). Ej.: 13 con 7 y 12 con 8. */
+  val reparto: List<Pair<Int, Int>>
+    get() {
+      val nec = necesitas ?: return emptyList()
+      if (!alcanzable || conAprobar) return emptyList()
+      val total = kotlin.math.ceil(nec * faltan - 1e-9).toInt()
+      val base = (total / faltan).coerceIn(notaMinima, 10)
+      val arriba = (total - base * faltan).coerceIn(0, faltan)
+      return listOf(faltan - arriba to base, arriba to base + 1).filter { it.first > 0 && it.second <= 10 }
+    }
+}

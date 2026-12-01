@@ -1,0 +1,408 @@
+# Cursada · Economía
+
+App para Android que te ayuda a organizar la Licenciatura en Economía de la Universidad Nacional Arturo Jauretche: plan de estudios con correlativas, notas, promedio, asistencia, horarios, fechas de parciales y finales, recordatorios, widgets y notificaciones puntuales.
+
+> **App no oficial.** La armó un alumno para organizarse mejor con la cursada. No la hizo ni la respalda nadie de la UNAJ. Para fechas, inscripciones y trámites, chequeá siempre la info oficial de la universidad.
+
+- **100 % offline:** no tiene cuenta, servidor ni conexión a internet.
+- **Tus datos quedan en tu teléfono** (SQLite interno). Solo salen si vos exportás un backup.
+
+---
+
+## Índice
+
+1. [Qué hace](#qué-hace)
+2. [Widgets](#widgets)
+3. [Notificaciones](#notificaciones)
+4. [Datos, privacidad y backup](#datos-privacidad-y-backup)
+5. [Estructura del repositorio](#estructura-del-repositorio)
+6. [Stack técnico](#stack-técnico)
+7. [Compilar e instalar](#compilar-e-instalar)
+8. [El plan de estudios (backend)](#el-plan-de-estudios-backend)
+9. [Base de datos](#base-de-datos)
+10. [Cómo funcionan algunas cosas por dentro](#cómo-funcionan-algunas-cosas-por-dentro)
+11. [Problemas conocidos y consejos](#problemas-conocidos-y-consejos)
+
+---
+
+## Qué hace
+
+### Primer ingreso
+- La app pide tu nombre y tu año de ingreso, junto con el aviso de que no es oficial.
+- Todo eso se puede cambiar después en **Ajustes**: tocás el círculo con tus iniciales, arriba a la derecha.
+
+### Mi carrera
+- **Tarjeta azul:** muestra el avance (materias aprobadas sobre el total y su %), tu promedio, cuántas materias estás cursando y la **meta de promedio**.
+  - Tocando la tarjeta abrís **Estadísticas**.
+  - Tocando el cuadradito de la meta la editás.
+- **Calculadora inversa de la meta:** si ponés con qué promedio te querés recibir, te dice qué promedio necesitás en las materias que te faltan. Por ejemplo, «7,5 · Necesitás para tu 8».
+  - Siempre redondea para arriba.
+  - Si la meta ya no se puede alcanzar, muestra «+10».
+  - Si te alcanza con aprobar, muestra la nota mínima.
+- **Próxima fecha importante:** prioriza los finales.
+- **Cursando ahora:** las materias en curso con su horario y modalidad.
+- **Plan de estudios:** las materias por año (1.º a 5.º), más Optativas y Extracurriculares.
+  - Cada materia muestra su número, su estado y, si está bloqueada, qué correlativas te faltan («Te falta aprobar/regularizar: 8, 9»).
+
+### Estadísticas
+Se abren tocando la tarjeta azul. Para volver usás «‹ Mi carrera» o el botón atrás.
+
+- **Arriba:** porcentaje del plan aprobado, promedio actual y año estimado de egreso.
+  - El egreso se calcula con tu ritmo de materias por año desde el año de ingreso.
+- **Plan por año:** una barra por año, partida por estado: aprobadas, final pendiente, cursando y por cursar.
+- **Título intermedio:** cuánto te falta para *Analista Económico/a* (materias 1 a 21).
+- **Tu meta de promedio:**
+  - El detalle de la calculadora, con un reparto concreto («13 con 7 y 12 con 8»).
+  - Una franja con el promedio mínimo y el máximo que todavía podés alcanzar.
+- **Tus notas finales:** cada nota y la línea del promedio acumulado, con la meta punteada. Si tocás un punto, ves la materia.
+- **Cómo te fue:** cuántas materias tenés con cada nota.
+- **Asistencia este cuatrimestre:** una barra por materia en curso, con una raya en el mínimo (75 %) y la etiqueta «Bien», «Justa» o «En riesgo».
+
+### Asignaturas
+- **En curso:** una tarjeta por materia con comisión, profesor/a, horario, % de asistencia, parciales y la próxima fecha.
+- **Aprobadas:** incluye las regulares con final pendiente, con su nota final.
+- **Pendientes:** primero las que ya podés cursar, después las bloqueadas, con lo que les falta.
+- **Aviso de inscripción:** cuántas materias podés anotarte según tus correlativas.
+
+### Ficha de una materia
+Se abre tocando cualquier materia.
+
+- **Correlativas:** con su número, cada una marcada como «Pendiente» o ✓.
+- **Estado:** Por cursar, Cursando, Regular o Aprobada.
+- **Nota final:** cuando la materia está Aprobada. Tiene que estar entre 4 y 10; no deja cargar una nota fuera de rango.
+- **Cuando está Cursando:**
+  - **Comisión y Profesor/a:** se ven como texto. Al tocarlos se vuelven un campo editable.
+  - **Horarios:** día, hora de inicio y fin, y modalidad **Presencial** (con aula) o **Virtual** (sin aula ni plataforma).
+  - **Notas de parciales, recuperatorios y TPs:** de 1 a 10.
+  - **Asistencia:**
+    - Elegís las fechas de inicio y fin de la cursada. La app recorre tus horarios y cuenta cada clase como **presente**, así que solo marcás las excepciones.
+    - Las **clases que ya pasaron** se cambian tocándolas: Presente → Ausente → Sin clase.
+    - Las **próximas clases** solo pueden quedar *Pendiente* o *Sin clase*, por ejemplo un feriado o un paro. Si una queda en «Sin clase», ese día no te llega la notificación.
+    - Si no cargaste fecha de fin, se muestran las próximas 4 semanas.
+
+### Calendario
+- **Una sola vista para todo:** parciales, finales, trámites, recordatorios y, opcionalmente, clases.
+- **Filtros:** los chips de colores filtran y también sirven de leyenda. Las clases están apagadas por defecto.
+- **Grilla del mes:** cada día tiene puntos de colores según lo que hay. Tocando un día ves la agenda desde ese día.
+- **Formulario único:** sirve para crear un parcial, final, trámite o recordatorio.
+  - La hora se guarda redondeada al minuto, sin segundos.
+  - Los recordatorios se tildan como hechos desde la agenda.
+
+### Ajustes
+- **Perfil:** nombre, año de ingreso y promedio con el que te querés recibir.
+- **Widgets:** elegís cuáles agregar a la pantalla de inicio o tocás «Agregar todos». Android pide confirmar cada uno.
+- **Backup:** guardar una copia o restaurarla (ver [más abajo](#datos-privacidad-y-backup)).
+- **Notificaciones puntuales:** accesos directos a los permisos que hacen falta para que los avisos lleguen a horario.
+- **Acerca de:** el aviso de app no oficial.
+
+### Pantalla de inicio e ícono
+- **Logo propio «Cursada · Economía»:** un cuadradito oscuro, una «C» celeste que funciona como anillo de progreso y un punto arriba, más el texto «Cursada» / «ECONOMÍA». Es un guiño al logo de la UNAJ, pero no lo copia ni usa su nombre.
+  - Está diseñado en FigCraft (página «Logo propio») y exportado como vector de Android: `res/drawable/logo_cursada.xml` (logo completo) e `isologo_cursada.xml` (solo el símbolo).
+- **Al abrir la app:** pantalla blanca con el logo completo (Android 12+ SplashScreen API, vía `core-splashscreen`).
+- **Ícono:** el isologo sobre fondo blanco, adaptativo y con versión monocromática para los íconos temáticos. La notificación usa el mismo símbolo en blanco.
+
+---
+
+## Widgets
+
+Están hechos con Jetpack Glance. Se agregan desde **Ajustes › Widgets** o con el método habitual: mantener apretado el fondo de pantalla › Widgets › Cursada.
+
+| Widget | Qué muestra |
+|---|---|
+| **Hoy** | La agenda del día: clases (con aula o «Virtual»), parciales, finales, trámites y recordatorios, y cuántas cosas más tenés en la semana. |
+| **Próxima clase** | La próxima clase y cuándo empieza. |
+| **Próximo final** | El final más cercano, con la cantidad de días que faltan. |
+| **Avance** | Un anillo con el % de la carrera y tu promedio. Se adapta al tamaño del widget. |
+| **Asistencia** | La materia con la peor asistencia y su porcentaje. |
+| **Recordatorio** | El próximo recordatorio pendiente. Se puede marcar como hecho desde el widget. |
+
+- Se actualizan cada vez que cambiás algo en la app.
+- También se actualizan periódicamente, en el mantenimiento de cada 3 h y en el refresco de medianoche.
+
+---
+
+## Notificaciones
+
+| Aviso | Cuándo | Acciones |
+|---|---|---|
+| Parcial, final o trámite | 24 h antes y 1 h antes | Al tocarla abre el calendario |
+| Recordatorio | A la hora exacta | **Hecho** / **Posponer 10 min** |
+| Clase | 15 min antes del inicio | **Presente** / **Ausente** |
+| Asistencia baja | Una vez por día, si alguna materia en curso quedó debajo del mínimo (75 %) | Al tocarla abre la app |
+
+- **Si no respondés la notificación de clase,** se vuelve a enviar cada 15 minutos hasta que termina la clase.
+- **No te llega la notificación de clase** si ya la marcaste, si marcaste «Sin clase» ese día o si la fecha está fuera de la cursada.
+- **Diseño:** las notificaciones usan un diseño propio con los colores de la app: una caja con la fecha, título, detalle y hora.
+- **Después de reiniciar o actualizar:** las alarmas se reprograman solas al reiniciar el teléfono, al actualizar la app y al cambiar la hora o la zona horaria.
+
+### Permisos que usa
+
+| Permiso | Para qué |
+|---|---|
+| `POST_NOTIFICATIONS` | Mostrar avisos (Android 13+). |
+| `USE_EXACT_ALARM` / `SCHEDULE_EXACT_ALARM` | Programar alarmas exactas. |
+| `RECEIVE_BOOT_COMPLETED` | Reprogramar las alarmas al reiniciar el teléfono. |
+| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Pedir que el sistema no frene la app. |
+
+---
+
+## Datos, privacidad y backup
+
+- **Dónde se guardan:** todos los datos personales están en una base SQLite interna de la app (`unaj.db`): perfil, estados de materias, notas, horarios, asistencia, fechas y recordatorios. Ninguna otra app tiene acceso.
+- **Conexión:** la app no tiene permiso de internet ni envía nada a ningún lado.
+- **Qué pasa si la desinstalás:** se borran los datos. Hacé un backup antes.
+
+### Backup (Ajustes › Backup)
+
+- **Guardar copia:**
+  - Crea el archivo `unaj-backup-AAAA-MM-DD.json` con todos tus datos.
+  - Elegís dónde guardarlo: Drive, Descargas, etc.
+- **Restaurar:**
+  - Abrís un backup y, después de una confirmación, **reemplaza todos los datos actuales**.
+  - Si el archivo no es un backup de esta app, no se toca nada.
+  - Al terminar se reprograman las alarmas.
+- **Formato:** es JSON legible (`formato: 1`).
+  - Tiene las listas `perfil`, `cursadas`, `horarios`, `notas`, `eventos`, `recordatorios` y `asistencias`.
+  - Las versiones nuevas de la app pueden leer backups viejos: los campos nuevos tienen valores por defecto.
+
+---
+
+## Estructura del repositorio
+
+```
+unaj-app/
+├── backend/
+│   └── plan-economia.json        # Plan de estudios estático (se empaqueta como asset)
+└── frontend/                     # Proyecto Android (Gradle)
+    ├── build.gradle.kts
+    ├── settings.gradle.kts
+    ├── gradle/libs.versions.toml # Versiones de dependencias
+    └── app/
+        ├── build.gradle.kts
+        └── src/main/
+            ├── AndroidManifest.xml
+            ├── kotlin/ar/edu/unaj/economia/
+            │   ├── MainActivity.kt       # UnajApp (Application) + Activity, splash, pin de widgets
+            │   ├── data/
+            │   │   ├── plan/Plan.kt      # Modelo y carga del JSON del plan
+            │   │   ├── db/Db.kt          # Room: entidades, DAO, migraciones, Backup
+            │   │   └── Repo.kt           # Une plan + datos; asistencia calculada; meta de promedio
+            │   ├── notif/Alarmas.kt      # AlarmManager, notificaciones, receivers, WorkManager
+            │   ├── widget/
+            │   │   ├── Widgets.kt        # Los 6 widgets Glance
+            │   │   └── PinWidgets.kt     # Agregar widgets desde la app
+            │   └── ui/
+            │       ├── App.kt            # Navegación por secciones y diálogos
+            │       ├── MiCarrera.kt      # Pantalla principal + calculadora de meta
+            │       ├── Estadisticas.kt   # Gráficos
+            │       ├── Asignaturas.kt
+            │       ├── Calendario.kt
+            │       ├── Editores.kt       # Ficha de materia, asistencia, horarios, notas, formularios
+            │       ├── Ajustes.kt        # Perfil, widgets, backup, permisos
+            │       ├── Comunes.kt        # Componentes reutilizables (tarjetas, chips, listas…)
+            │       └── theme/            # Paleta (generada desde FigCraft), tipografía Geist, tema
+            └── res/
+                ├── drawable/             # Logo e isologo (vectores), ícono, notificación, splash, fondos
+                ├── font/geist.ttf
+                ├── layout/notif_unaj.xml # Diseño de las notificaciones
+                └── xml/widget_*.xml      # Metadatos de cada widget
+```
+
+---
+
+## Stack técnico
+
+| Área | Tecnología |
+|---|---|
+| Lenguaje | Kotlin 2.3 (Kotlin integrado de AGP 9) |
+| UI | Jetpack Compose (BOM 2026.11.01), Material 3 |
+| Widgets | Jetpack Glance 1.2.0 |
+| Persistencia | Room 2.8.5 (KSP 2.3.14) sobre SQLite |
+| Tareas y alarmas | WorkManager 2.12.0 + AlarmManager |
+| Serialización | kotlinx.serialization 1.13.0 (plan y backup) |
+| Splash | androidx.core:core-splashscreen 1.2.0 |
+| Build | Android Gradle Plugin 9.5.3, Gradle 9.9.3 |
+| SDK | `minSdk` 26 (Android 8.0), `targetSdk` 37, `compileSdk` 37.1 |
+| Diseño | Archivo de FigCraft (colores, componentes, logos y widgets) |
+| Tipografía | Geist (fuente variable) |
+
+- **Paquete:** `ar.edu.unaj.economia`.
+- **Versión:** 1.0 (`versionCode` 1).
+
+---
+
+## Compilar e instalar
+
+### Requisitos
+
+- **JDK 21.**
+- **Android SDK** con:
+  - `platforms;android-37.1` (lo exige el Compose BOM 2026.11)
+  - `build-tools;37.0.0`
+  - `platform-tools` (adb)
+- Con la CLI nueva `android` se instala así:
+  ```bash
+  android sdk install "platforms;android-37.1" "build-tools;37.0.0" platform-tools
+  ```
+  `sdkmanager` está deprecado, pero también sirve.
+- **`frontend/local.properties`** apuntando al SDK:
+  ```properties
+  sdk.dir=/ruta/a/Android/Sdk
+  ```
+
+### Variables de entorno
+
+Si no las tenés en tu `~/.bashrc`, exportalas antes de compilar:
+
+```bash
+export JAVA_HOME=~/opt/jdk          # o donde tengas el JDK 21
+export ANDROID_HOME=~/Android/Sdk
+export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
+```
+
+### Compilar
+
+```bash
+cd frontend
+./gradlew assembleDebug
+# APK: app/build/outputs/apk/debug/app-debug.apk
+```
+
+### Instalar en el teléfono (depuración inalámbrica)
+
+1. En el teléfono, activá **Opciones de desarrollador** › **Depuración inalámbrica**.
+2. Vinculá la compu con el código de seis dígitos:
+   ```bash
+   adb pair <IP>:<PUERTO_DE_VINCULACIÓN>     # pide el código de 6 dígitos
+   adb connect <IP>:<PUERTO_DE_CONEXIÓN>     # el puerto que aparece en la pantalla principal de Depuración inalámbrica
+   ```
+   El puerto de conexión cambia cada vez que reactivás la depuración.
+3. Instalá el APK:
+   ```bash
+   adb install -r app/build/outputs/apk/debug/app-debug.apk
+   ```
+   Si `adb devices` lista el mismo teléfono dos veces, usá `adb -s <IP>:<PUERTO> …`.
+
+Instalar encima de una versión anterior (`-r`) **conserva los datos**: Room aplica las migraciones.
+
+---
+
+## El plan de estudios (backend)
+
+`backend/plan-economia.json` contiene todo lo estático de la carrera, en la versión **«Cohorte 2020 en adelante · Res. CS N° 101/19»**.
+
+- **No es un servidor:** el archivo se empaqueta como *asset* en el APK con esta línea de `app/build.gradle.kts`:
+  ```kotlin
+  sourceSets.getByName("main").assets.directories.add(rootProject.file("../backend").path)
+  ```
+- **Para actualizarlo:** editás el JSON y recompilás.
+
+### Campos principales
+
+```jsonc
+{
+  "version": 1,
+  "universidad": "Universidad Nacional Arturo Jauretche",
+  "carrera": "Licenciatura en Economía",
+  "plan": "...",
+  "duracionAnios": 5,
+  "tituloIntermedio": { "nombre": "Analista Económico/a", "hasta": "21" },
+  "notaAprobacion": 4,
+  "asistenciaMinima": 75,
+  "materias": [
+    { "codigo": "1", "nombre": "…", "anio": 1, "horas": 4, "horasTotales": 64, "correlativas": [] },
+    { "codigo": "22", "nombre": "…", "anio": 3, "correlativas": ["1-17", "19"] },
+    { "codigo": "35", "nombre": "Optativa I", "anio": 5, "slotOptativa": "I" }
+  ],
+  "optativas": [
+    { "codigo": "I-A", "nombre": "…", "slot": "I", "orientacion": "…" }
+  ],
+  "extracurriculares": [
+    { "codigo": "IG001", "nombre": "Inglés" },
+    { "codigo": "IF001", "nombre": "Informática" }
+  ]
+}
+```
+
+- **Contenido:** 38 materias obligatorias, 6 optativas y 2 extracurriculares.
+- **`correlativas`:** acepta rangos como `"1-17"`, que se expanden a todas las obligatorias de ese rango.
+- **Correlativa cumplida:** cuando la materia está **Regular** o **Aprobada**.
+- **`slotOptativa` / `slot`:** «Optativa I» (35) y «Optativa II» (36) se cumplen aprobando **cualquier** optativa de ese slot.
+- **`tituloIntermedio.hasta`:** el título intermedio pide aprobar las materias 1 a 21.
+
+---
+
+## Base de datos
+
+Es Room, archivo `unaj.db`, **versión 3**.
+
+| Tabla | Contenido |
+|---|---|
+| `perfil` | `nombre`, `anioIngreso`, `promedioObjetivo` (una sola fila, `id = 1`) |
+| `cursada` | Por materia: `estado` (PENDIENTE/CURSANDO/REGULAR/APROBADA), `notaFinal`, `fechaAprobacion`, `comision`, `profesor`, `periodo`, `inicioCursada`, `finCursada` (epochDay) |
+| `horario` | `codigo`, `diaSemana` (1 = lunes … 7 = domingo), `inicio`/`fin` (minutos desde las 00:00), `aula`, `modalidad` (PRESENCIAL/VIRTUAL) |
+| `nota` | Parciales, recuperatorios y TPs: `codigo`, `tipo`, `valor`, `fecha` |
+| `evento` | Parciales, finales y trámites del calendario: `titulo`, `tipo`, `fechaHora`, `codigo`, `lugar` |
+| `recordatorio` | `titulo`, `detalle`, `fechaHora`, `hecho`, `codigo` |
+| `asistencia` | Excepciones por fecha: `codigo` + `fecha` (epochDay), `estado` (PRESENTE/AUSENTE/SIN_CLASE) |
+
+### Migraciones
+
+Las migraciones están en `data/db/Db.kt` y conservan los datos existentes.
+
+- **1 → 2:** fechas de cursada, modalidad de los horarios y tabla `asistencia`.
+- **2 → 3:** `perfil.promedioObjetivo`.
+
+Para agregar un campo:
+1. Sumalo a la entidad con un valor por defecto.
+2. Subí `version`.
+3. Escribí una `Migration(n, n+1)` con el `ALTER TABLE` y agregala en `addMigrations(...)`.
+4. Como las entidades son `@Serializable`, el valor por defecto también mantiene compatibles los backups viejos.
+
+### Promedio
+- **Cálculo:** el promedio es el `AVG` de las `notaFinal` entre 1 y 10. Lo que esté fuera de rango se ignora.
+- **Meta:** «lo que te falta» son las obligatorias del plan todavía no aprobadas.
+
+---
+
+## Cómo funcionan algunas cosas por dentro
+
+### Asistencia calculada
+- **No hay una fila por clase:** `calcularAsistencia` recorre los días entre el inicio y el fin de la cursada y, para cada día que coincide con un horario, genera una clase.
+- **Pasada o futura:** una clase es **pasada** si su hora de inicio ya llegó y **futura** si no.
+- **Clases sin marcar:** las pasadas cuentan como presente.
+- **Qué se guarda:** solo las excepciones (ausente, sin clase o lo respondido desde la notificación).
+- **Porcentaje:** presentes / (presentes + ausentes). Las clases «sin clase» no cuentan.
+
+### Alarmas puntuales
+- **`setAlarmClock`:** las alarmas exactas usan `AlarmManager.setAlarmClock`.
+  - ColorOS (OPPO/realme/OnePlus) y otras capas agregan hasta 1 hora de margen a `setExactAndAllowWhileIdle`.
+  - Las alarmas tipo «despertador» se respetan al minuto.
+  - Efecto secundario: en algunos teléfonos aparece el ícono de alarma en la barra de estado.
+- **`Sincronizador.refrescar()`:** se llama después de cada cambio de datos y con cada alarma.
+  - Arma la lista completa de alarmas futuras.
+  - Cancela las que ya no corresponden y programa las nuevas.
+  - Actualiza los widgets.
+- **`MantenimientoWorker` (WorkManager, cada 3 h):** re-sincroniza por las dudas y manda la alerta diaria de asistencia baja.
+- **`BootReceiver`:** re-sincroniza tras un reinicio, una actualización de la app o un cambio de hora o de zona horaria.
+
+### Agregar widgets desde la app
+- **Método:** usa `AppWidgetManager.requestPinAppWidget`.
+- **Cola:** Android muestra un diálogo por widget, así que se encolan y se pide el siguiente cuando la app vuelve al frente.
+- **Launchers incompatibles:** si el launcher no soporta pedidos de pin, Ajustes muestra cómo agregarlos a mano.
+
+### Diseño
+- **Origen:** los colores (`ui/theme/Color.kt`) se generaron desde las variables del archivo de FigCraft. Los logos se exportaron del mismo archivo.
+- **Componentes:** los del diseño (Tab, Segmento, Asignatura, Estado materia, Recordatorio, etc.) están en `ui/Comunes.kt`.
+
+---
+
+## Problemas conocidos y consejos
+
+- **Las notificaciones llegan tarde o no llegan:** en **Ajustes › Notificaciones puntuales**, activá las notificaciones y poné la batería «Sin restricciones».
+  - En OPPO, Xiaomi, Samsung y similares, permití además la **actividad en segundo plano / inicio automático** desde la ficha de la app.
+- **No llega la notificación de una clase:** fijate que la materia esté en **Cursando**, que tenga horario y que el día esté dentro de las fechas de cursada.
+  - Las materias Aprobadas o Regulares no generan avisos de clase.
+- **El ícono no se actualiza después de instalar una versión nueva:** es la caché del launcher. Reiniciá el launcher o el teléfono.
+- **Antes de desinstalar o cambiar de teléfono:** hacé un backup desde Ajustes.
+- **Fechas sugeridas de cursada:** las de inicio y fin son aproximadas (mediados de marzo a principios de julio, y mediados de agosto a principios de diciembre). Ajustalas al calendario académico oficial de cada año.

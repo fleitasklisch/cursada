@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Isologo «Cursada» (FigCraft › Logo propio) dentro de la zona segura del ícono adaptativo -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+  <group android:scaleX="0.58" android:scaleY="0.58" android:translateX="28.19" android:translateY="32.83">
+    <path
+        android:pathData="M4,32 L17,32 C19.209,32 21,33.791 21,36 L21,36 L21,49 C21,51.209 19.209,53 17,53 L17,53 L4,53 C1.791,53 0,51.209 0,49 L0,49 L0,36 C0,33.791 1.791,32 4,32 L4,32 Z"
+        android:fillColor="#14181F" />
+    <path
+        android:pathData="M75.97,25.03 C69.106,18.166 58.783,16.112 49.815,19.827 C40.846,23.541 34.999,32.293 34.999,42 C34.999,51.707 40.846,60.459 49.815,64.173 C58.783,67.888 69.106,65.834 75.97,58.97"
+        android:strokeColor="#54B0E3"
+        android:strokeWidth="13"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M89,8 C89,12.418 85.418,16 81,16 C76.582,16 73,12.418 73,8 C73,3.582 76.582,0 81,0 C85.418,0 89,3.582 89,8 Z"
+        android:fillColor="#54B0E3" />
+  </group>
+</vector>

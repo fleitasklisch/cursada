@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notificación con el estilo de las filas de la app (caja de fecha + título + detalle + hora) -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="horizontal" android:gravity="center_vertical" android:paddingVertical="4dp">
+    <LinearLayout android:id="@+id/caja" android:layout_width="44dp" android:layout_height="44dp"
+        android:orientation="vertical" android:gravity="center" android:background="@drawable/caja_unaj">
+        <TextView android:id="@+id/caja_num" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textSize="17sp" android:textStyle="bold" android:includeFontPadding="false" />
+        <TextView android:id="@+id/caja_txt" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textSize="10sp" android:textStyle="bold" android:textAllCaps="true" android:includeFontPadding="false" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+        android:layout_marginStart="12dp" android:orientation="vertical">
+        <TextView android:id="@+id/titulo" style="@style/TextAppearance.Compat.Notification.Title"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/detalle" style="@style/TextAppearance.Compat.Notification.Info"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:maxLines="2" android:ellipsize="end" />
+    </LinearLayout>
+    <TextView android:id="@+id/hora" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_marginStart="8dp" android:textSize="13sp" android:textStyle="bold" />
+</LinearLayout>

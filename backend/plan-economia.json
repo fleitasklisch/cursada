@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "universidad": "Universidad Nacional Arturo Jauretche",
+  "instituto": "Instituto de Ciencias Sociales y Administración",
+  "carrera": "Licenciatura en Economía",
+  "plan": "Cohorte 2020 en adelante · Res. CS N° 101/19",
+  "fuente": "https://www.unaj.edu.ar/wp-content/uploads/2019/12/Lic.-en-Eco.-Res.-101-19-reg.pdf",
+  "duracionAnios": 5,
+  "tituloIntermedio": { "nombre": "Analista Económico/a", "hasta": "21" },
+  "notaAprobacion": 4,
+  "asistenciaMinima": 75,
+  "materias": [
+    { "codigo": "1", "nombre": "Taller de Lectura y Escritura", "anio": 1, "horas": 4, "correlativas": [] },
+    { "codigo": "2", "nombre": "Matemática", "anio": 1, "horas": 4, "correlativas": [] },
+    { "codigo": "3", "nombre": "Desarrollo y Sociedad: problemas y debates contemporáneos", "anio": 1, "horas": 4, "correlativas": [] },
+    { "codigo": "4", "nombre": "Elementos para el Análisis de la Sociedad Actual", "anio": 1, "horas": 4, "correlativas": [] },
+    { "codigo": "5", "nombre": "Problemas de Historia Argentina", "anio": 1, "horas": 4, "correlativas": [] },
+    { "codigo": "6", "nombre": "Prácticas Culturales", "anio": 1, "horas": 4, "correlativas": [] },
+    { "codigo": "7", "nombre": "Introducción al Derecho", "anio": 1, "horas": 4, "correlativas": [] },
+
+    { "codigo": "8", "nombre": "Análisis Matemático I", "anio": 2, "horas": 6, "correlativas": ["2"] },
+    { "codigo": "9", "nombre": "Introducción a la Economía", "anio": 2, "horas": 4, "correlativas": ["2", "4"] },
+    { "codigo": "10", "nombre": "Epistemología de las Ciencias Sociales", "anio": 2, "horas": 4, "correlativas": ["1", "6"] },
+    { "codigo": "11", "nombre": "Política Económica Argentina", "anio": 2, "horas": 4, "correlativas": ["3", "5", "9"] },
+    { "codigo": "12", "nombre": "Análisis Matemático II", "anio": 2, "horas": 6, "correlativas": ["8", "9"] },
+    { "codigo": "13", "nombre": "Contabilidad Pública y Privada", "anio": 2, "horas": 4, "correlativas": ["2"] },
+
+    { "codigo": "14", "nombre": "Análisis Macroeconómico", "anio": 3, "horas": 6, "correlativas": ["12"] },
+    { "codigo": "15", "nombre": "Estadística para Economistas", "anio": 3, "horas": 4, "correlativas": ["12"] },
+    { "codigo": "16", "nombre": "Análisis de las Políticas Públicas", "anio": 3, "horas": 4, "correlativas": ["11"] },
+    { "codigo": "17", "nombre": "Inglés Aplicado a Ciencias Sociales", "anio": 3, "horas": 3, "correlativas": ["IG001"] },
+    { "codigo": "18", "nombre": "Análisis Microeconómico", "anio": 3, "horas": 4, "correlativas": ["12"] },
+    { "codigo": "19", "nombre": "Historia del Pensamiento Económico", "anio": 3, "horas": 6, "correlativas": ["9", "10"] },
+    { "codigo": "20", "nombre": "Matemática para Economistas", "anio": 3, "horas": 4, "correlativas": ["14"] },
+    { "codigo": "21", "nombre": "Taller de Práctica Laboral", "anio": 3, "horasTotales": 210, "correlativas": ["1-17"] },
+
+    { "codigo": "22", "nombre": "Macroeconomía Avanzada", "anio": 4, "horas": 6, "correlativas": ["14", "20"] },
+    { "codigo": "23", "nombre": "Historia del Pensamiento Económico Nacional", "anio": 4, "horas": 4, "correlativas": ["19"] },
+    { "codigo": "24", "nombre": "Economía del Sector Público", "anio": 4, "horas": 4, "correlativas": ["13", "14", "16"] },
+    { "codigo": "25", "nombre": "Crecimiento y Distribución", "anio": 4, "horas": 4, "correlativas": ["14", "20"] },
+    { "codigo": "26", "nombre": "Microeconomía Avanzada", "anio": 4, "horas": 4, "correlativas": ["18", "20"] },
+    { "codigo": "27", "nombre": "Estructura Productiva Argentina", "anio": 4, "horas": 4, "correlativas": ["11", "14"] },
+    { "codigo": "28", "nombre": "Política Tributaria", "anio": 4, "horas": 4, "correlativas": ["24"] },
+    { "codigo": "29", "nombre": "Matemática Financiera", "anio": 4, "horas": 4, "correlativas": ["20"] },
+
+    { "codigo": "30", "nombre": "Administración Financiera", "anio": 5, "horas": 4, "correlativas": ["29"] },
+    { "codigo": "31", "nombre": "Desarrollo Económico", "anio": 5, "horas": 4, "correlativas": ["22", "25", "27"] },
+    { "codigo": "32", "nombre": "Presupuesto y Gestión de Costos", "anio": 5, "horas": 4, "correlativas": ["13", "24"] },
+    { "codigo": "33", "nombre": "Metodología de la Investigación Social", "anio": 5, "horas": 4, "correlativas": ["10", "15"] },
+    { "codigo": "34", "nombre": "Economía Monetaria", "anio": 5, "horas": 4, "correlativas": ["22", "29"] },
+    { "codigo": "35", "nombre": "Optativa I (A o B)", "anio": 5, "horas": 4, "correlativas": [], "slotOptativa": "I" },
+    { "codigo": "36", "nombre": "Optativa II (A o B)", "anio": 5, "horas": 4, "correlativas": [], "slotOptativa": "II" },
+    { "codigo": "37", "nombre": "Taller de Trabajo Integrador Final", "anio": 5, "horas": 4, "correlativas": ["1-33"] },
+    { "codigo": "38", "nombre": "Trabajo Integrador Final", "anio": 5, "horasTotales": 116, "correlativas": ["1-37"] }
+  ],
+  "optativas": [
+    { "codigo": "I-A", "nombre": "Economía Financiera", "slot": "I", "orientacion": "Financiera", "horas": 4, "correlativas": ["34"] },
+    { "codigo": "II-A1", "nombre": "Derecho para Economistas", "slot": "II", "orientacion": "Financiera", "horas": 4, "correlativas": ["7", "28"] },
+    { "codigo": "II-A2", "nombre": "Econometría", "slot": "II", "orientacion": "Financiera", "horas": 4, "correlativas": ["15", "20"] },
+    { "codigo": "I-B", "nombre": "Política y Gestión del Desarrollo Productivo", "slot": "I", "orientacion": "Desarrollo Productivo", "horas": 4, "correlativas": ["25", "27", "31"] },
+    { "codigo": "II-B1", "nombre": "Análisis de las Políticas Públicas II", "slot": "II", "orientacion": "Desarrollo Productivo", "horas": 4, "correlativas": ["16", "22"] },
+    { "codigo": "II-B2", "nombre": "Evaluación de Inversión en Proyectos Productivos", "slot": "II", "orientacion": "Desarrollo Productivo", "horas": 4, "correlativas": ["30", "32"] }
+  ],
+  "extracurriculares": [
+    { "codigo": "IG001", "nombre": "Inglés", "horas": 3, "correlativas": [] },
+    { "codigo": "IF001", "nombre": "Informática", "horas": 3, "correlativas": [] }
+  ]
+}
