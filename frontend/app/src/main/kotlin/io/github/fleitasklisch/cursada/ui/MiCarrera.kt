@@ -36,13 +36,15 @@ import io.github.fleitasklisch.cursada.data.plan.PlanEstudios
 import io.github.fleitasklisch.cursada.ui.theme.Paleta as P
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+import io.github.fleitasklisch.cursada.data.enDias
 
 private val ANIOS = listOf("1.er año", "2.º año", "3.er año", "4.º año", "5.º año", "Optativas", "Extracurriculares")
 
 @Composable
 fun MiCarrera(
   plan: PlanEstudios, resumen: Resumen, materias: List<MateriaVista>, eventos: List<Evento>,
-  onMateria: (String) -> Unit, onVerHorarios: () -> Unit, onMeta: () -> Unit, onEstadisticas: () -> Unit,
+  onMateria: (String) -> Unit, onVerHorarios: () -> Unit, onMeta: () -> Unit, onEstadisticas: () -> Unit, onCalendario: () -> Unit,
 ) {
   // Tarjeta principal: tocarla abre las estadísticas
   Column(
@@ -91,17 +93,30 @@ fun MiCarrera(
     }
   }
 
-  // Próxima fecha importante (prioriza finales)
-  val prox = eventos.firstOrNull { it.tipo == TipoEvento.FINAL } ?: eventos.firstOrNull()
-  if (prox != null) {
-    val t = prox.fechaHora.aFecha()
-    Tarjeta(borde = P.amber200, pad = 12) {
-      Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        CajaFecha("${t.dayOfMonth}", t.fmt("MMM").take(3), P.amber100, P.amber800)
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-          Txt(if (prox.tipo == TipoEvento.FINAL) "Próximo final" else "Próxima fecha", 11.sp, SemiBold, P.amber800)
-          Txt(plan.materia(prox.codigo ?: "")?.nombre ?: prox.titulo, 13.sp, SemiBold)
-          Txt(listOf(t.fmt("EEEE HH:mm").cap(), prox.lugar).filter { it.isNotBlank() }.joinToString(" · "), 11.sp, c = P.gray600)
+  // Próximas fechas: parciales, entregas y finales + regularidades que vencen en menos de 90 días
+  val hoy = LocalDate.now()
+  val fechas = eventos.filter { it.tipo != TipoEvento.TRAMITE }.map { e ->
+    val t = e.fechaHora.aFecha()
+    FechaClave(t.toLocalDate(), e.tipo.filtro(), plan.materia(e.codigo ?: "")?.nombre ?: e.titulo,
+      listOf(e.titulo.takeIf { e.codigo != null }, t.fmt("EEE HH:mm").cap(), e.lugar.ifBlank { null }).filterNotNull().joinToString(" · "), e.codigo)
+  } + materias.mapNotNull { m ->
+    m.vence?.takeIf { ChronoUnit.DAYS.between(hoy, it) in -30L..90L }?.let {
+      FechaClave(it, Filtro.FINAL, m.materia.nombre, if (it.isBefore(hoy)) "Se venció la regularidad" else "Vence la regularidad", m.materia.codigo)
+    }
+  }
+  val proximas = fechas.sortedBy { it.dia }.take(3)
+  if (proximas.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    TituloSeccion("Próximas fechas", "Calendario", onCalendario)
+    Lista {
+      proximas.forEach { f ->
+        Fila(f.codigo?.let { { onMateria(it) } }) {
+          CajaFecha("${f.dia.dayOfMonth}", f.dia.atStartOfDay().fmt("MMM").take(3), f.filtro.fondo, f.filtro.texto)
+          Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Txt(f.titulo, 13.sp, SemiBold, maxLines = 1)
+            Txt(f.detalle, 11.sp, c = P.gray600, maxLines = 1)
+          }
+          val dias = ChronoUnit.DAYS.between(hoy, f.dia)
+          Txt(enDias(f.dia).cap(), 11.sp, SemiBold, if (dias <= 3) P.red700 else f.filtro.texto)
         }
       }
     }
@@ -158,6 +173,8 @@ fun MiCarrera(
   }
 }
 
+private data class FechaClave(val dia: LocalDate, val filtro: Filtro, val titulo: String, val detalle: String, val codigo: String?)
+
 fun resumenHorario(m: MateriaVista): String {
   val h = m.horarios
   if (h.isEmpty()) return ""
@@ -173,7 +190,7 @@ private fun detallePlan(m: MateriaVista): String {
       c?.notaFinal?.let { "Nota ${it.nota()}" },
       c?.fechaAprobacion?.let { it.aFecha().format(DateTimeFormatter.ofPattern("MMM yyyy", ES)).cap() },
     ).joinToString(" · ").ifBlank { "Aprobada" }
-    Estado.REGULAR -> "Regular · rendir final"
+    Estado.REGULAR -> m.vence?.let { "Regular · vence ${it.dayOfMonth}/${it.monthValue}/${it.year}" } ?: "Regular · rendir final"
     Estado.CURSANDO -> c?.periodo?.ifBlank { null } ?: "En curso"
     Estado.PENDIENTE -> if (m.disponible) listOfNotNull(
       m.materia.horas?.let { "$it h semanales" }, m.materia.horasTotales?.let { "$it h totales" }, m.materia.orientacion,

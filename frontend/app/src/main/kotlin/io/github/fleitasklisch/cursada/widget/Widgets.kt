@@ -55,6 +55,8 @@ import io.github.fleitasklisch.cursada.R
 import io.github.fleitasklisch.cursada.data.Instantanea
 import io.github.fleitasklisch.cursada.data.Repo
 import io.github.fleitasklisch.cursada.data.aFecha
+import io.github.fleitasklisch.cursada.data.db.TipoEvento
+import io.github.fleitasklisch.cursada.data.textoFaltas
 import io.github.fleitasklisch.cursada.ui.theme.Paleta as P
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -140,29 +142,37 @@ class HoyWidget : WidgetUnaj() {
   }
 }
 
-/* ---------------- Próximo final · 2×2 ---------------- */
+/* ---------------- Próxima evaluación (parcial, entrega o final) · 2×2 ---------------- */
 
 class ProximoFinalWidget : WidgetUnaj() {
+  private data class Estilo(val fondo: Color, val etiqueta: Color, val numero: Color, val rotulo: String)
+
   @Composable
   override fun Contenido(s: Instantanea) {
-    val f = s.proximoFinal
-    Column(GlanceModifier.tarjeta(P.amber100).clickable(abrirApp("calendario"))) {
-      T("Próximo final", P.amber800, 11.sp, FontWeight.Medium)
+    val f = s.proximaEvaluacion
+    // Mismos colores que en Calendario: parcial azul, entrega violeta, final ámbar.
+    val (fondo, etiqueta, numero, rotulo) = when (f?.tipo) {
+      TipoEvento.PARCIAL -> Estilo(P.unaj100, P.unaj800, P.unaj950, "Próximo parcial")
+      TipoEvento.ENTREGA -> Estilo(P.violet100, P.violet800, P.violet800, "Próxima entrega")
+      else -> Estilo(P.amber100, P.amber800, P.amber900, if (f == null) "Próxima evaluación" else "Próximo final")
+    }
+    Column(GlanceModifier.tarjeta(fondo).clickable(abrirApp("calendario"))) {
+      T(rotulo, etiqueta, 11.sp, FontWeight.Medium)
       if (f == null) {
         Spacer(GlanceModifier.defaultWeight())
-        T("Sin finales cargados", P.gray900, 13.sp, FontWeight.Medium)
+        T("Sin parciales ni finales", P.gray900, 13.sp, FontWeight.Medium)
         T("Agregalos en Calendario", P.gray600, 11.sp)
       } else {
         val t = f.fechaHora.aFecha()
         val dias = ChronoUnit.DAYS.between(LocalDate.now(), t.toLocalDate())
         Row(verticalAlignment = Alignment.Bottom) {
-          T("$dias", P.amber900, 40.sp, FontWeight.Bold)
+          T(if (dias == 0L) "Hoy" else "$dias", numero, 40.sp, FontWeight.Bold)
           Spacer(GlanceModifier.width(4.dp))
-          T(if (dias == 1L) "día" else "días", P.amber800, 13.sp, FontWeight.Medium, GlanceModifier.padding(bottom = 8.dp))
+          if (dias > 0) T(if (dias == 1L) "día" else "días", etiqueta, 13.sp, FontWeight.Medium, GlanceModifier.padding(bottom = 8.dp))
         }
         Spacer(GlanceModifier.defaultWeight())
         T(s.nombre(f.codigo).ifBlank { f.titulo }, P.gray900, 13.sp, FontWeight.Medium, maxLines = 2)
-        T(t.format(DateTimeFormatter.ofPattern("EEE d/M · HH:mm", ES)).cap(), P.gray600, 11.sp)
+        T(listOf(f.titulo.takeIf { f.codigo != null }, t.format(DateTimeFormatter.ofPattern("EEE d/M · HH:mm", ES)).cap()).filterNotNull().joinToString(" · "), P.gray600, 11.sp)
       }
     }
   }
@@ -249,7 +259,8 @@ class AsistenciaWidget : WidgetUnaj() {
         Spacer(GlanceModifier.height(6.dp))
         LinearProgressIndicator(pct / 100f, GlanceModifier.fillMaxWidth().height(6.dp), ColorProvider(color, color), ColorProvider(P.gray200, P.gray200))
         Spacer(GlanceModifier.height(6.dp))
-        T("Asistencia · mínimo $min%", P.gray600, 11.sp)
+        val restantes = s.faltasRestantes(codigo)
+        T(restantes?.let(::textoFaltas) ?: "Asistencia · mínimo $min%", if (restantes != null && restantes <= 1) P.red700 else P.gray600, 11.sp)
       }
     }
   }

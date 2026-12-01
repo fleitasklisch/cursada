@@ -29,7 +29,11 @@ import io.github.fleitasklisch.cursada.data.db.Evento
 import io.github.fleitasklisch.cursada.data.db.Modalidad
 import io.github.fleitasklisch.cursada.data.db.TipoNota
 import io.github.fleitasklisch.cursada.data.plan.PlanEstudios
+import io.github.fleitasklisch.cursada.data.db.TipoEvento
+import io.github.fleitasklisch.cursada.data.enDias
 import io.github.fleitasklisch.cursada.ui.theme.Paleta as P
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 @Composable
 fun Asignaturas(plan: PlanEstudios, materias: List<MateriaVista>, eventos: List<Evento>, onMateria: (String) -> Unit) {
@@ -40,7 +44,7 @@ fun Asignaturas(plan: PlanEstudios, materias: List<MateriaVista>, eventos: List<
     0 -> {
       val cursando = materias.filter { it.cursada?.estado == Estado.CURSANDO }
       if (cursando.isEmpty()) Tarjeta { Txt("No tenés materias en curso. Elegí una en «Pendientes» y marcala como Cursando.", 12.sp, c = P.gray600) }
-      cursando.forEach { TarjetaAsignatura(plan, it, eventos.firstOrNull { e -> e.codigo == it.materia.codigo }) { onMateria(it.materia.codigo) } }
+      cursando.forEach { TarjetaAsignatura(plan, it, eventos.firstOrNull { e -> e.codigo == it.materia.codigo && e.tipo != TipoEvento.TRAMITE }) { onMateria(it.materia.codigo) } }
     }
     1 -> Lista {
       val aprobadas = materias.filter { it.cursada?.estado == Estado.APROBADA || it.cursada?.estado == Estado.REGULAR }
@@ -49,7 +53,18 @@ fun Asignaturas(plan: PlanEstudios, materias: List<MateriaVista>, eventos: List<
         Fila({ onMateria(m.materia.codigo) }) {
           Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Txt(m.materia.nombre, 13.sp, SemiBold)
-            Txt(m.cursada?.notaFinal?.let { "Nota final ${it.nota()}" } ?: "Sin nota cargada", 11.sp, c = P.gray600)
+            val vence = m.vence
+            when {
+              m.cursada?.estado == Estado.REGULAR && vence != null -> {
+                val dias = ChronoUnit.DAYS.between(LocalDate.now(), vence)
+                Txt(
+                  if (dias < 0) "La regularidad se venció" else "Regularidad vence ${enDias(vence)} · ${vence.dayOfMonth}/${vence.monthValue}/${vence.year}",
+                  11.sp, c = when { dias < 0 -> P.red700; dias <= 90 -> P.amber800; else -> P.gray600 },
+                )
+              }
+              m.cursada?.estado == Estado.REGULAR -> Txt("Cargá cuándo regularizaste para avisarte antes de que venza", 11.sp, c = P.gray600)
+              else -> Txt(m.cursada?.notaFinal?.let { "Nota final ${it.nota()}" } ?: "Sin nota cargada", 11.sp, c = P.gray600)
+            }
           }
           ChipEstado(m.estado)
         }
@@ -117,6 +132,12 @@ private fun TarjetaAsignatura(plan: PlanEstudios, m: MateriaVista, proximo: Even
       val asis = m.asistencia.pct
       Metrica("Asistencia", asis?.let { "$it%" } ?: "—", Modifier.weight(1f)) {
         if (asis != null) BarraProgreso(asis / 100f, if (asis < plan.asistenciaMinima + 10) P.amber500 else P.green500, alto = 4)
+        m.asistencia.faltasRestantes(plan.asistenciaMinima)?.let { r ->
+          Txt(
+            when { r < 0 -> "Superaste las faltas"; r == 0 -> "No podés faltar más"; r == 1 -> "Te queda 1 falta"; else -> "Te quedan $r faltas" },
+            11.sp, SemiBold, colorFaltas(r).second,
+          )
+        }
       }
       val parciales = m.notas.filter { it.tipo != TipoNota.TP }.map { it.valor.nota() }
       Metrica("Parciales", (parciales + List((2 - parciales.size).coerceAtLeast(0)) { "—" }).joinToString(" · "), Modifier.weight(1f))
@@ -125,7 +146,11 @@ private fun TarjetaAsignatura(plan: PlanEstudios, m: MateriaVista, proximo: Even
     HorizontalDivider(color = P.gray200)
     Espacio(h = 12)
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-      Txt(proximo?.let { "${it.titulo} · ${it.fechaHora.aFecha().fmt("EEE d/M").cap()}" } ?: "Sin fechas próximas", 12.sp, SemiBold, if (proximo != null) P.amber800 else P.gray500)
+      Txt(
+        proximo?.let { "${it.titulo} · ${it.fechaHora.aFecha().fmt("EEE d/M").cap()} · ${enDias(it.fechaHora.aFecha().toLocalDate())}" } ?: "Sin parciales ni entregas cargados",
+        12.sp, SemiBold, if (proximo != null) proximo.tipo.filtro().texto else P.gray500, Modifier.weight(1f), maxLines = 1,
+      )
+      Espacio(w = 8)
       Txt("Ver detalle", 12.sp, SemiBold, P.unaj700)
     }
   }

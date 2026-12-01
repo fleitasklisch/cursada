@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">Cursada</string>
     <string name="widget_hoy">Hoy: clases y entregas del día</string>
-    <string name="widget_proximo_final">Cuenta regresiva al próximo final</string>
+    <string name="widget_proximo_final">Cuenta regresiva al próximo parcial, entrega o final</string>
     <string name="widget_avance">Avance en la carrera y promedio</string>
     <string name="widget_proxima_clase">Próxima clase y aula</string>
     <string name="widget_asistencia">Alerta de asistencia</string>

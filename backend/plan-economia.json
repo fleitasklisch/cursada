@@ -9,6 +9,11 @@
   "tituloIntermedio": { "nombre": "Analista Económico/a", "hasta": "21" },
   "notaAprobacion": 4,
   "asistenciaMinima": 75,
+  "regularidad": {
+    "cuatrimestres": 4,
+    "intentosFinal": 3,
+    "fuente": "Reglamento Académico UNAJ (Res. CS 43/14): pasados 4 cuatrimestres de regularizada, o con el final desaprobado por tercera vez, hay que recursar"
+  },
   "materias": [
     { "codigo": "1", "nombre": "Taller de Lectura y Escritura", "anio": 1, "horas": 4, "correlativas": [] },
     { "codigo": "2", "nombre": "Matemática", "anio": 1, "horas": 4, "correlativas": [] },

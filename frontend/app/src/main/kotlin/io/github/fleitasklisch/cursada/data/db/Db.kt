@@ -46,6 +46,8 @@ data class Cursada(
   val clasesPresente: Int = 0, // v1 (sin uso desde v2)
   val inicioCursada: Long? = null, // epochDay
   val finCursada: Long? = null, // epochDay
+  val fechaRegularidad: Long? = null, // epochDay en que quedó regular (desde ahí corre el vencimiento)
+  @ColumnInfo(defaultValue = "0") val finalesDesaprobados: Int = 0,
 )
 
 enum class Modalidad { PRESENCIAL, VIRTUAL }
@@ -82,7 +84,7 @@ data class Nota(
   val fecha: Long = System.currentTimeMillis(),
 )
 
-enum class TipoEvento { PARCIAL, FINAL, TRAMITE }
+enum class TipoEvento { PARCIAL, ENTREGA, FINAL, TRAMITE }
 
 @Serializable
 @Entity(tableName = "evento")
@@ -196,7 +198,7 @@ interface UnajDao {
 
 @Database(
   entities = [Perfil::class, Cursada::class, Horario::class, Nota::class, Evento::class, Recordatorio::class, Asistencia::class],
-  version = 4,
+  version = 5,
   exportSchema = false,
 )
 abstract class UnajDb : RoomDatabase() {
@@ -223,12 +225,22 @@ abstract class UnajDb : RoomDatabase() {
     }
   }
 
+  /** v5: fecha de regularidad (para avisar del vencimiento) y finales desaprobados. */
+  object V4_V5 : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+      db.execSQL("ALTER TABLE cursada ADD COLUMN fechaRegularidad INTEGER")
+      db.execSQL("ALTER TABLE cursada ADD COLUMN finalesDesaprobados INTEGER NOT NULL DEFAULT 0")
+      // Las que ya estaban regulares: tomamos el fin de cursada como fecha de regularidad.
+      db.execSQL("UPDATE cursada SET fechaRegularidad = finCursada WHERE estado = 'REGULAR' AND finCursada IS NOT NULL")
+    }
+  }
+
   abstract fun dao(): UnajDao
 
   companion object {
     @Volatile private var instancia: UnajDb? = null
     fun get(context: Context): UnajDb = instancia ?: synchronized(this) {
-      instancia ?: Room.databaseBuilder(context.applicationContext, UnajDb::class.java, "unaj.db").addMigrations(V1_V2, V2_V3, V3_V4).build().also { instancia = it }
+      instancia ?: Room.databaseBuilder(context.applicationContext, UnajDb::class.java, "unaj.db").addMigrations(V1_V2, V2_V3, V3_V4, V4_V5).build().also { instancia = it }
     }
   }
 }

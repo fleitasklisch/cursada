@@ -100,14 +100,15 @@ fun App(destino: String?, onDestinoUsado: () -> Unit, onAgregarWidgets: (List<In
     when (seccion) {
       0 -> Saludo(if (nombre.isBlank() || nombre == "·") "Hola" else "Hola, ${nombre.substringBefore(' ')}", "Así va tu carrera este cuatrimestre")
       1 -> Saludo("Asignaturas", "${cuatrimestreActual().cap()} · ${materias.count { it.cursada?.estado == Estado.CURSANDO }} en curso")
-      else -> Saludo("Calendario", "Parciales, finales, trámites y recordatorios")
+      else -> Saludo("Calendario", "Parciales, entregas, finales, trámites y recordatorios")
     }
     Pastillas(SECCIONES, seccion) { seccion = it }
     when (seccion) {
-      0 -> MiCarrera(repo.plan, resumen, materias, eventos, { materiaAbierta = it }, { seccion = 1 }, { editarMeta = true }, { estadisticas = true })
+      0 -> MiCarrera(repo.plan, resumen, materias, eventos, { materiaAbierta = it }, { seccion = 1 }, { editarMeta = true }, { estadisticas = true }) { seccion = 2 }
       1 -> Asignaturas(repo.plan, materias, eventos) { materiaAbierta = it }
       else -> Calendario(
         repo.plan, eventos, recordatorios, horarios,
+        materias.mapNotNull { m -> m.vence?.let { m.materia.codigo to it } }, { materiaAbierta = it },
         { dialogo = Dialogo(dia = it, tipo = TipoItem.PARCIAL) }, { dialogo = Dialogo(evento = it) }, { dialogo = Dialogo(rec = it) }, toggle,
       )
     }
@@ -130,14 +131,9 @@ fun App(destino: String?, onDestinoUsado: () -> Unit, onAgregarWidgets: (List<In
 
   dialogo?.let { d ->
     ItemDialog(materias, d.evento, d.rec, d.dia, d.tipo, { c ->
-      scope.launch {
-        c.borrarEvento?.let { repo.borrarEvento(it) }
-        c.borrarRecordatorio?.let { repo.borrarRecordatorio(it) }
-        c.guardarEvento?.let { repo.guardarEvento(it) }
-        c.guardarRecordatorio?.let { repo.guardarRecordatorio(it) }
-      }
+      scope.launch { repo.aplicar(c) }
       dialogo = null
-    }) { dialogo = null }
+    }, onCerrar = { dialogo = null })
   }
 }
 

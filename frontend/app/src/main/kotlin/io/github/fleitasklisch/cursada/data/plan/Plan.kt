@@ -15,6 +15,7 @@ data class PlanEstudios(
   val tituloIntermedio: TituloIntermedio,
   val notaAprobacion: Int = 4,
   val asistenciaMinima: Int = 75,
+  val regularidad: ReglaRegularidad = ReglaRegularidad(),
   val materias: List<Materia>,
   val optativas: List<Materia> = emptyList(),
   val extracurriculares: List<Materia> = emptyList(),
@@ -35,6 +36,9 @@ data class PlanEstudios(
     }
   }
 }
+
+/** Cuánto dura la regularidad de una cursada y cuántos finales desaprobados se permiten antes de recursar. */
+@Serializable data class ReglaRegularidad(val cuatrimestres: Int = 4, val intentosFinal: Int = 3, val fuente: String = "")
 
 @Serializable data class TituloIntermedio(val nombre: String, val hasta: String)
 

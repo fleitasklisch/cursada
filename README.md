@@ -1,6 +1,6 @@
 # Cursada · Economía
 
-App para Android que te ayuda a organizar la Licenciatura en Economía de la Universidad Nacional Arturo Jauretche: plan de estudios con correlativas, notas, promedio, asistencia, horarios, fechas de parciales y finales, recordatorios, widgets y notificaciones puntuales.
+App para Android que te ayuda a organizar la Licenciatura en Economía de la Universidad Nacional Arturo Jauretche: plan de estudios con correlativas, notas, promedio, asistencia (con cuántas veces más podés faltar), vencimiento de la regularidad, horarios, fechas de parciales, entregas y finales, recordatorios, widgets y notificaciones puntuales.
 
 > **App no oficial.** La armó un alumno para organizarse mejor con la cursada. No la hizo ni la respalda nadie de la UNAJ. Para fechas, inscripciones y trámites, chequeá siempre la info oficial de la universidad.
 
@@ -77,8 +77,8 @@ Se abren tocando la tarjeta azul. Para volver usás «‹ Mi carrera» o el bot�
 - **Asistencia este cuatrimestre:** una barra por materia en curso, con una raya en el mínimo (75 %) y la etiqueta «Bien», «Justa» o «En riesgo».
 
 ### Asignaturas
-- **En curso:** una tarjeta por materia con comisión, profesor/a, horario, % de asistencia, parciales y la próxima fecha.
-- **Aprobadas:** incluye las regulares con final pendiente, con su nota final.
+- **En curso:** una tarjeta por materia con comisión, profesor/a, horario, % de asistencia con las faltas que te quedan («Te queda 1 falta»), parciales y la próxima fecha con cuenta regresiva.
+- **Aprobadas:** incluye las regulares con final pendiente. En esas se ve cuándo vence la regularidad (en ámbar si faltan menos de 90 días, en rojo si ya venció).
 - **Pendientes:** primero las que ya podés cursar, después las bloqueadas, con lo que les falta.
 - **Aviso de inscripción:** cuántas materias podés anotarte según tus correlativas.
 
@@ -90,6 +90,7 @@ Se abre tocando cualquier materia.
 - **Nota final:** cuando la materia está Aprobada. Tiene que estar entre 4 y 10; no deja cargar una nota fuera de rango.
 - **Cuando está Cursando:**
   - **Comisión y Profesor/a:** se ven como texto. Al tocarlos se vuelven un campo editable.
+  - **Parciales, entregas y finales:** las fechas de esa materia con cuenta regresiva («En 3 días»). «+ Agregar» abre el formulario con la materia ya elegida.
   - **Horarios:** día, hora de inicio y fin, y modalidad **Presencial** (con aula) o **Virtual** (sin aula ni plataforma).
   - **Notas de parciales, recuperatorios y TPs:** de 1 a 10.
   - **Asistencia:**
@@ -97,12 +98,18 @@ Se abre tocando cualquier materia.
     - Las **clases que ya pasaron** se cambian tocándolas: Presente → Ausente → Sin clase.
     - Las **próximas clases** solo pueden quedar *Pendiente* o *Sin clase*, por ejemplo un feriado o un paro. Si una queda en «Sin clase», ese día no te llega la notificación.
     - Si no cargaste fecha de fin, se muestran las próximas 4 semanas.
+    - **Cuántas veces más podés faltar:** con la fecha de fin cargada, la app cuenta todas las clases de la cursada (menos las «sin clase») y te dice cuántas faltas te quedan antes de quedar libre. Verde si te sobran, ámbar si quedan 1 o 2, rojo si no podés faltar más.
+- **Cuando está Regular:**
+  - **Quedaste regular el:** al pasar a Regular se propone el fin de la cursada (o hoy) y se puede cambiar.
+  - **Vencimiento:** la regularidad dura 4 cuatrimestres. La app muestra la fecha y cuánto falta, y avisa 90, 30 y 7 días antes y el mismo día.
+  - **Finales desaprobados:** un contador con − / +. Con 3 desaprobados hay que recursar; con 2 te avisa que te queda un intento.
+  - **Fechas de final:** igual que los parciales de una materia en curso.
 
 ### Calendario
-- **Una sola vista para todo:** parciales, finales, trámites, recordatorios y, opcionalmente, clases.
+- **Una sola vista para todo:** parciales, entregas/TPs, finales, trámites, recordatorios, vencimientos de regularidad y, opcionalmente, clases.
 - **Filtros:** los chips de colores filtran y también sirven de leyenda. Las clases están apagadas por defecto.
 - **Grilla del mes:** cada día tiene puntos de colores según lo que hay. Tocando un día ves la agenda desde ese día.
-- **Formulario único:** sirve para crear un parcial, final, trámite o recordatorio.
+- **Formulario único:** sirve para crear un parcial, entrega/TP, final, trámite o recordatorio.
   - La hora se guarda redondeada al minuto, sin segundos.
   - Los recordatorios se tildan como hechos desde la agenda.
 
@@ -129,9 +136,9 @@ Están hechos con Jetpack Glance. Se agregan desde **Ajustes › Widgets** o con
 |---|---|
 | **Hoy** | La agenda del día: clases (con aula o «Virtual»), parciales, finales, trámites y recordatorios, y cuántas cosas más tenés en la semana. |
 | **Próxima clase** | La próxima clase y cuándo empieza. |
-| **Próximo final** | El final más cercano, con la cantidad de días que faltan. |
+| **Próxima evaluación** | El parcial, entrega o final más cercano, con la cantidad de días que faltan. Toma el color del tipo (azul, violeta o ámbar). |
 | **Avance** | Un anillo con el % de la carrera y tu promedio. Se adapta al tamaño del widget. |
-| **Asistencia** | La materia con la peor asistencia y su porcentaje. |
+| **Asistencia** | La materia con la peor asistencia, su porcentaje y cuántas veces más podés faltar. |
 | **Recordatorio** | El próximo recordatorio pendiente. Se puede marcar como hecho desde el widget. |
 
 - Se actualizan cada vez que cambiás algo en la app.
@@ -143,13 +150,16 @@ Están hechos con Jetpack Glance. Se agregan desde **Ajustes › Widgets** o con
 
 | Aviso | Cuándo | Acciones |
 |---|---|---|
-| Parcial, final o trámite | 24 h antes y 1 h antes | Al tocarla abre el calendario |
+| Parcial, entrega o final | 3 días, 24 h y 1 h antes | Al tocarla abre el calendario |
+| Trámite | 24 h y 1 h antes | Al tocarla abre el calendario |
 | Recordatorio | A la hora exacta | **Hecho** / **Posponer 10 min** |
 | Clase | 15 min antes del inicio | **Presente** / **Ausente** |
-| Asistencia baja | Una vez por día, si alguna materia en curso quedó debajo del mínimo (75 %) | Al tocarla abre la app |
+| Faltas al límite | Cuando te queda 1 falta, cuando no podés faltar más y cuando te pasaste (una vez por cada cambio). Si la materia no tiene fecha de fin, avisa una vez por día si quedó debajo del 75 % | Al tocarla abre la app |
+| Regularidad por vencer | 90, 30 y 7 días antes, y el día que vence, a las 10:00 | Al tocarla abre el calendario |
 
 - **Si no respondés la notificación de clase,** se vuelve a enviar cada 15 minutos hasta que termina la clase.
 - **No te llega la notificación de clase** si ya la marcaste, si marcaste «Sin clase» ese día o si la fecha está fuera de la cursada.
+- **Si te quedan 2 faltas o menos,** la notificación de clase lo dice («Podés faltar 1 vez más»).
 - **Diseño:** las notificaciones usan un diseño propio con los colores de la app: una caja con la fecha, título, detalle y hora.
 - **Después de reiniciar o actualizar:** las alarmas se reprograman solas al reiniciar el teléfono, al actualizar la app y al cambiar la hora o la zona horaria.
 
@@ -376,6 +386,7 @@ Todas las versiones tienen que firmarse **con la misma clave**. Si no, Android n
   "tituloIntermedio": { "nombre": "Analista Económico/a", "hasta": "21" },
   "notaAprobacion": 4,
   "asistenciaMinima": 75,
+  "regularidad": { "cuatrimestres": 4, "intentosFinal": 3, "fuente": "Reglamento Académico UNAJ (Res. CS 43/14) …" },
   "materias": [
     { "codigo": "1", "nombre": "…", "anio": 1, "horas": 4, "horasTotales": 64, "correlativas": [] },
     { "codigo": "22", "nombre": "…", "anio": 3, "correlativas": ["1-17", "19"] },
@@ -396,20 +407,21 @@ Todas las versiones tienen que firmarse **con la misma clave**. Si no, Android n
 - **Correlativa cumplida:** cuando la materia está **Regular** o **Aprobada**.
 - **`slotOptativa` / `slot`:** «Optativa I» (35) y «Optativa II» (36) se cumplen aprobando **cualquier** optativa de ese slot.
 - **`tituloIntermedio.hasta`:** el título intermedio pide aprobar las materias 1 a 21.
+- **`regularidad`:** cuánto dura la regularidad (4 cuatrimestres = 24 meses desde que regularizás) y con cuántos finales desaprobados hay que recursar (3). Sale del Reglamento Académico de la UNAJ (Res. CS 43/14); si cambia, se actualiza acá.
 
 ---
 
 ## Base de datos
 
-Es Room, archivo `unaj.db`, **versión 4**.
+Es Room, archivo `unaj.db`, **versión 5**.
 
 | Tabla | Contenido |
 |---|---|
 | `perfil` | `nombre`, `anioIngreso`, `promedioObjetivo`, `intermedioTramitado`, `tituloTramitado` (una sola fila, `id = 1`) |
-| `cursada` | Por materia: `estado` (PENDIENTE/CURSANDO/REGULAR/APROBADA), `notaFinal`, `fechaAprobacion`, `comision`, `profesor`, `periodo`, `inicioCursada`, `finCursada` (epochDay) |
+| `cursada` | Por materia: `estado` (PENDIENTE/CURSANDO/REGULAR/APROBADA), `notaFinal`, `fechaAprobacion`, `comision`, `profesor`, `periodo`, `inicioCursada`, `finCursada`, `fechaRegularidad` (epochDay), `finalesDesaprobados` |
 | `horario` | `codigo`, `diaSemana` (1 = lunes … 7 = domingo), `inicio`/`fin` (minutos desde las 00:00), `aula`, `modalidad` (PRESENCIAL/VIRTUAL) |
 | `nota` | Parciales, recuperatorios y TPs: `codigo`, `tipo`, `valor`, `fecha` |
-| `evento` | Parciales, finales y trámites del calendario: `titulo`, `tipo`, `fechaHora`, `codigo`, `lugar` |
+| `evento` | Parciales, entregas, finales y trámites del calendario: `titulo`, `tipo` (PARCIAL/ENTREGA/FINAL/TRAMITE), `fechaHora`, `codigo`, `lugar` |
 | `recordatorio` | `titulo`, `detalle`, `fechaHora`, `hecho`, `codigo` |
 | `asistencia` | Excepciones por fecha: `codigo` + `fecha` (epochDay), `estado` (PRESENTE/AUSENTE/SIN_CLASE) |
 
@@ -420,6 +432,7 @@ Las migraciones están en `data/db/Db.kt` y conservan los datos existentes.
 - **1 → 2:** fechas de cursada, modalidad de los horarios y tabla `asistencia`.
 - **2 → 3:** `perfil.promedioObjetivo`.
 - **3 → 4:** `perfil.intermedioTramitado` y `perfil.tituloTramitado`.
+- **4 → 5:** `cursada.fechaRegularidad` y `cursada.finalesDesaprobados`. Las materias que ya estaban regulares toman su fin de cursada como fecha de regularidad.
 
 Para agregar un campo:
 1. Sumalo a la entidad con un valor por defecto.
@@ -441,6 +454,7 @@ Para agregar un campo:
 - **Clases sin marcar:** las pasadas cuentan como presente.
 - **Qué se guarda:** solo las excepciones (ausente, sin clase o lo respondido desde la notificación).
 - **Porcentaje:** presentes / (presentes + ausentes). Las clases «sin clase» no cuentan.
+- **Faltas que quedan:** `total × (100 − mínimo) / 100 − ausentes`, donde `total` son todas las clases de la cursada (pasadas y futuras) menos las «sin clase». Solo se calcula si hay fecha de fin.
 
 ### Alarmas puntuales
 - **`setAlarmClock`:** las alarmas exactas usan `AlarmManager.setAlarmClock`.
@@ -451,7 +465,7 @@ Para agregar un campo:
   - Arma la lista completa de alarmas futuras.
   - Cancela las que ya no corresponden y programa las nuevas.
   - Actualiza los widgets.
-- **`MantenimientoWorker` (WorkManager, cada 3 h):** re-sincroniza por las dudas y manda la alerta diaria de asistencia baja.
+- **`MantenimientoWorker` (WorkManager, cada 3 h):** re-sincroniza por las dudas y manda las alertas de faltas. También corre apenas marcás «Ausente» desde la notificación.
 - **`BootReceiver`:** re-sincroniza tras un reinicio, una actualización de la app o un cambio de hora o de zona horaria.
 
 ### Agregar widgets desde la app

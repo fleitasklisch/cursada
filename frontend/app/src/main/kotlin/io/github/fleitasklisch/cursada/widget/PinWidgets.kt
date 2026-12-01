@@ -8,7 +8,7 @@ import android.content.Context
 object PinWidgets {
   val lista = listOf(
     Triple("Hoy", "Clases y entregas del día · 4×2", HoyReceiver::class.java),
-    Triple("Próximo final", "Cuenta regresiva · 2×2", ProximoFinalReceiver::class.java),
+    Triple("Próxima evaluación", "Parcial, entrega o final · 2×2", ProximoFinalReceiver::class.java),
     Triple("Avance", "Progreso de la carrera y promedio · 2×2", AvanceReceiver::class.java),
     Triple("Próxima clase", "Materia y aula · 2×1", ProximaClaseReceiver::class.java),
     Triple("Asistencia", "La cursada más comprometida · 2×1", AsistenciaReceiver::class.java),

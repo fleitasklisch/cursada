@@ -24,6 +24,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 
 data class MateriaVista(
   val materia: Materia,
@@ -33,8 +34,31 @@ data class MateriaVista(
   val horarios: List<Horario>,
   val notas: List<Nota>,
   val asistencia: Asis,
+  /** Hasta cuándo vale la regularidad (solo si está regular y sabemos desde cuándo). */
+  val vence: LocalDate? = null,
 ) {
   val disponible: Boolean get() = faltan.isEmpty()
+}
+
+/** Fecha en que vence la regularidad: [ReglaRegularidad.cuatrimestres] × 6 meses desde que quedó regular. */
+fun venceRegularidad(c: Cursada?, plan: PlanEstudios): LocalDate? =
+  c?.takeIf { it.estado == Estado.REGULAR }?.fechaRegularidad?.let { LocalDate.ofEpochDay(it).plusMonths(plan.regularidad.cuatrimestres * 6L) }
+
+/** «en 3 días», «mañana», «hoy», «hace 2 días». */
+fun enDias(dia: LocalDate, hoy: LocalDate = LocalDate.now()): String = when (val d = ChronoUnit.DAYS.between(hoy, dia)) {
+  0L -> "hoy"; 1L -> "mañana"; -1L -> "ayer"
+  in 2L..59L -> "en $d días"
+  in 60L..729L -> "en ${d / 30} meses"
+  in Long.MIN_VALUE..-2L -> "hace ${-d} días"
+  else -> "en ${d / 365} años"
+}
+
+/** Texto de cuántas faltas quedan antes de quedar libre. */
+fun textoFaltas(restantes: Int): String = when {
+  restantes < 0 -> "Te pasaste del límite de faltas"
+  restantes == 0 -> "No podés faltar más"
+  restantes == 1 -> "Podés faltar 1 vez más"
+  else -> "Podés faltar $restantes veces más"
 }
 
 /** Asistencia calculada: cada clase entre inicio y fin de cursada cuenta como presente salvo excepción marcada. */
@@ -42,11 +66,19 @@ data class Asis(
   val fechas: List<Pair<LocalDate, EstadoAsistencia?>>,
   /** Clases que todavía no empezaron (más cercana primero): solo pueden quedar pendientes o «sin clase». */
   val futuras: List<Pair<LocalDate, EstadoAsistencia?>> = emptyList(),
+  /** Sin fecha de fin no sabemos cuántas clases tiene la cursada. */
+  val conFin: Boolean = false,
 ) {
   val presentes = fechas.count { (it.second ?: EstadoAsistencia.PRESENTE) == EstadoAsistencia.PRESENTE }
   val ausentes = fechas.count { it.second == EstadoAsistencia.AUSENTE }
   val sinClase = fechas.count { it.second == EstadoAsistencia.SIN_CLASE }
   val pct: Int? = (presentes + ausentes).takeIf { it > 0 }?.let { presentes * 100 / it }
+  /** Clases que cuentan para el porcentaje (todas menos las «sin clase»), pasadas y futuras. */
+  val totalClases = (fechas + futuras).count { it.second != EstadoAsistencia.SIN_CLASE }
+
+  /** Faltas que todavía podés tener sin quedar libre (negativo: ya te pasaste); null si no hay fecha de fin. */
+  fun faltasRestantes(minimo: Int): Int? =
+    if (!conFin || totalClases == 0) null else totalClases * (100 - minimo) / 100 - ausentes
 }
 
 fun calcularAsistencia(c: Cursada?, horarios: List<Horario>, registros: List<Asistencia>, ahora: LocalDateTime = LocalDateTime.now()): Asis {
@@ -74,6 +106,7 @@ fun calcularAsistencia(c: Cursada?, horarios: List<Horario>, registros: List<Asi
   return Asis(
     fechas.sortedDescending().map { it to regs[it.toEpochDay()]?.estado },
     futuras.sorted().map { it to regs[it.toEpochDay()]?.estado },
+    conFin = inicio != null && c.finCursada != null,
   )
 }
 
@@ -117,6 +150,7 @@ class Repo(private val context: Context) {
         horarios = horarios.filter { it.codigo == m.codigo },
         notas = notas.filter { it.codigo == m.codigo },
         asistencia = calcularAsistencia(porCodigo[m.codigo], horarios.filter { it.codigo == m.codigo }, asistencias.filter { it.codigo == m.codigo }),
+        vence = venceRegularidad(porCodigo[m.codigo], plan),
       )
     }
   }
@@ -214,7 +248,6 @@ data class Instantanea(
   val resumen: Resumen,
 ) {
   fun nombre(codigo: String?) = codigo?.let { plan.materia(it)?.nombre } ?: ""
-  val proximoFinal: Evento? get() = eventos.firstOrNull { it.tipo == TipoEvento.FINAL }
 
   /** Próximas ocurrencias de clase (a partir de ahora). */
   fun proximasClases(desde: LocalDateTime = LocalDateTime.now()): List<Pair<LocalDateTime, Horario>> =
@@ -229,6 +262,15 @@ data class Instantanea(
   val peorAsistencia: Pair<String, Int>?
     get() = cursadas.filter { it.estado == Estado.CURSANDO }
       .mapNotNull { c -> asistencia(c.codigo).pct?.let { c.codigo to it } }.minByOrNull { it.second }
+
+  fun faltasRestantes(codigo: String) = asistencia(codigo).faltasRestantes(plan.asistenciaMinima)
+
+  /** (código, fecha de vencimiento) de cada materia regular con fecha cargada. */
+  val vencimientos: List<Pair<String, LocalDate>>
+    get() = cursadas.mapNotNull { c -> venceRegularidad(c, plan)?.let { c.codigo to it } }.sortedBy { it.second }
+
+  /** Próxima evaluación (parcial, entrega o final), la más cercana. */
+  val proximaEvaluacion: Evento? get() = eventos.firstOrNull { it.tipo != TipoEvento.TRAMITE }
 
   fun marcada(codigo: String, fecha: LocalDate) = asistencias.any { it.codigo == codigo && it.fecha == fecha.toEpochDay() }
 }

@@ -64,6 +64,11 @@ import io.github.fleitasklisch.cursada.data.db.Perfil
 import io.github.fleitasklisch.cursada.data.db.Recordatorio
 import io.github.fleitasklisch.cursada.data.db.TipoEvento
 import io.github.fleitasklisch.cursada.data.db.TipoNota
+import io.github.fleitasklisch.cursada.data.enDias
+import io.github.fleitasklisch.cursada.data.textoFaltas
+import io.github.fleitasklisch.cursada.data.plan.ReglaRegularidad
+import androidx.compose.foundation.layout.size
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.fleitasklisch.cursada.ui.theme.Paleta as P
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -153,6 +158,15 @@ fun MateriaSheet(repo: Repo, m: MateriaVista, onAprobada: (String) -> Unit = {},
   var nota by remember { mutableStateOf(base.notaFinal?.nota() ?: "") }
   var comision by remember { mutableStateOf(base.comision) }
   var profesor by remember { mutableStateOf(base.profesor) }
+  var regDesde by remember { mutableStateOf(base.fechaRegularidad) }
+  var desaprobados by remember { mutableIntStateOf(base.finalesDesaprobados) }
+  // Al pasar a «Regular» proponemos como fecha el fin de la cursada (si ya pasó) o hoy.
+  LaunchedEffect(estado) {
+    if (estado == Estado.REGULAR && regDesde == null) {
+      val hoy = LocalDate.now().toEpochDay()
+      regDesde = base.finCursada?.takeIf { it <= hoy } ?: hoy
+    }
+  }
   val guardar = {
     scope.launch {
       repo.guardarCursada(
@@ -160,6 +174,7 @@ fun MateriaSheet(repo: Repo, m: MateriaVista, onAprobada: (String) -> Unit = {},
           estado = estado, notaFinal = if (estado == Estado.APROBADA) notaValida(nota, repo.plan.notaAprobacion) ?: base.notaFinal else base.notaFinal, comision = comision.trim(), profesor = profesor.trim(),
           periodo = if (estado == Estado.CURSANDO && base.periodo.isBlank()) cuatrimestreActual() else base.periodo,
           fechaAprobacion = if (estado == Estado.APROBADA) base.fechaAprobacion ?: System.currentTimeMillis() else base.fechaAprobacion,
+          fechaRegularidad = regDesde, finalesDesaprobados = desaprobados,
         ),
       )
     }
@@ -203,11 +218,20 @@ fun MateriaSheet(repo: Repo, m: MateriaVista, onAprobada: (String) -> Unit = {},
         CampoEditable("Comisión", comision) { comision = it }
         CampoEditable("Profesor/a", profesor) { profesor = it }
         HorizontalDivider(color = P.gray200)
+        EditorEvaluaciones(repo, m, estado)
+        HorizontalDivider(color = P.gray200)
         EditorHorarios(repo, m)
         HorizontalDivider(color = P.gray200)
         EditorNotas(repo, m)
         HorizontalDivider(color = P.gray200)
         EditorAsistencia(repo, m) { c -> scope.launch { repo.guardarCursada(c.copy(estado = Estado.CURSANDO)) } }
+      }
+
+      if (estado == Estado.REGULAR) {
+        HorizontalDivider(color = P.gray200)
+        EditorRegularidad(repo.plan.regularidad, regDesde, desaprobados, { regDesde = it }) { desaprobados = it }
+        HorizontalDivider(color = P.gray200)
+        EditorEvaluaciones(repo, m, estado)
       }
     }
   }
@@ -244,6 +268,14 @@ private fun EditorAsistencia(repo: Repo, m: MateriaVista, onCursada: (Cursada) -
     a.fechas.isEmpty() && a.futuras.isEmpty() -> Txt("No hay clases en el período elegido.", 11.sp, c = P.gray600)
     else -> {
       val cod = m.materia.codigo
+      val restantes = a.faltasRestantes(minimo)
+      if (restantes == null) Txt("Cargá la fecha de fin y te decimos cuántas veces más podés faltar.", 11.sp, c = P.gray600)
+      else Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(colorFaltas(restantes).first).padding(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+          Txt(textoFaltas(restantes) + if (restantes >= 0) " sin quedar libre" else "", 13.sp, FontWeight.SemiBold, colorFaltas(restantes).second)
+          Txt("${a.ausentes} faltas de ${a.totalClases} clases · podés faltar hasta el ${100 - minimo} %", 11.sp, c = colorFaltas(restantes).second)
+        }
+      }
       if (a.fechas.isEmpty()) Txt("Todavía no hubo clases.", 11.sp, c = P.gray600)
       else {
         a.pct?.let { BarraProgreso(it / 100f, if (it < minimo) P.red600 else if (it < minimo + 10) P.amber500 else P.green500) }
@@ -281,6 +313,100 @@ private fun EditorAsistencia(repo: Repo, m: MateriaVista, onCursada: (Cursada) -
   }
 }
 
+/** Fondo y texto según cuántas faltas quedan. */
+internal fun colorFaltas(restantes: Int): Pair<Color, Color> = when {
+  restantes <= 0 -> P.red100 to P.red700
+  restantes <= 2 -> P.amber100 to P.amber800
+  else -> P.green100 to P.green700
+}
+
+/** Desde cuándo es regular, cuándo vence y cuántos finales desaprobó. */
+@Composable
+private fun EditorRegularidad(regla: ReglaRegularidad, desde: Long?, desaprobados: Int, onDesde: (Long) -> Unit, onDesaprobados: (Int) -> Unit) {
+  Txt("Regularidad", 13.sp, FontWeight.SemiBold)
+  Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Txt("Quedaste regular el", 12.sp, c = P.gray600, modifier = Modifier.weight(1f))
+    FechaBoton("Elegir fecha", desde?.let(LocalDate::ofEpochDay), LocalDate.now(), conAnio = true) { onDesde(it.toEpochDay()) }
+  }
+  val vence = desde?.let { LocalDate.ofEpochDay(it).plusMonths(regla.cuatrimestres * 6L) }
+  if (vence != null) {
+    val dias = ChronoUnit.DAYS.between(LocalDate.now(), vence)
+    val (fondo, color) = when { dias < 0 -> P.red100 to P.red700; dias <= 90 -> P.amber100 to P.amber800; else -> P.green100 to P.green700 }
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(fondo).padding(12.dp)) {
+      Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        val fecha = "${vence.dayOfMonth}/${vence.monthValue}/${vence.year}"
+        Txt(if (dias < 0) "Se venció el $fecha" else "Vence el $fecha (${enDias(vence)})", 13.sp, FontWeight.SemiBold, color)
+        Txt(
+          if (dias < 0) "Según el reglamento hay que recursarla. Si te parece un error, consultalo en tu coordinación."
+          else "Tenés ${regla.cuatrimestres} cuatrimestres desde que regularizás para aprobar el final. Te avisamos 90, 30 y 7 días antes.",
+          11.sp, c = color,
+        )
+      }
+    }
+  }
+  Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+      Txt("Finales desaprobados", 13.sp)
+      Txt(
+        when {
+          desaprobados >= regla.intentosFinal -> "Llegaste al límite: te toca recursarla"
+          desaprobados == regla.intentosFinal - 1 -> "Te queda un intento"
+          else -> "Con ${regla.intentosFinal} hay que recursar"
+        },
+        11.sp, c = if (desaprobados >= regla.intentosFinal - 1) P.red700 else P.gray600,
+      )
+    }
+    BotonContador("−", desaprobados > 0) { onDesaprobados(desaprobados - 1) }
+    Txt("$desaprobados", 16.sp, FontWeight.Bold)
+    BotonContador("+", desaprobados < regla.intentosFinal) { onDesaprobados(desaprobados + 1) }
+  }
+}
+
+@Composable
+private fun BotonContador(t: String, habilitado: Boolean, onClick: () -> Unit) = Box(
+  Modifier.size(32.dp).clip(CircleShape).background(if (habilitado) P.unaj100 else P.gray100).clickable(enabled = habilitado, onClick = onClick),
+  Alignment.Center,
+) { Txt(t, 16.sp, FontWeight.Bold, if (habilitado) P.unaj800 else P.gray400) }
+
+/** Parciales, entregas y finales de esta materia, con cuenta regresiva. */
+@Composable
+private fun EditorEvaluaciones(repo: Repo, m: MateriaVista, estado: Estado) {
+  val scope = rememberCoroutineScope()
+  val todos by repo.eventos.collectAsStateWithLifecycle(emptyList())
+  val desde = System.currentTimeMillis() - 3_600_000
+  val proximas = todos.filter { it.codigo == m.materia.codigo && it.tipo != TipoEvento.TRAMITE && it.fechaHora >= desde }
+  var abierto by remember { mutableStateOf(false) }
+  var editando by remember { mutableStateOf<Evento?>(null) }
+  Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.Bottom) {
+    Txt(if (estado == Estado.REGULAR) "Fechas de final" else "Parciales, entregas y finales", 13.sp, FontWeight.SemiBold)
+    Txt("+ Agregar", 12.sp, FontWeight.SemiBold, P.unaj700, Modifier.clickable { editando = null; abierto = true })
+  }
+  if (proximas.isEmpty()) Txt("Cargá las fechas y te avisamos 3 días, 1 día y 1 hora antes.", 11.sp, c = P.gray600)
+  else Lista {
+    proximas.forEach { e ->
+      val t = e.fechaHora.aFecha()
+      val f = e.tipo.filtro()
+      val dias = ChronoUnit.DAYS.between(LocalDate.now(), t.toLocalDate())
+      Fila({ editando = e; abierto = true }) {
+        CajaFecha("${t.dayOfMonth}", t.fmt("MMM").take(3), f.fondo, f.texto)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+          Txt(e.titulo, 13.sp, FontWeight.SemiBold, maxLines = 1)
+          Txt(listOf(t.fmt("EEE HH:mm").cap(), e.lugar).filter { it.isNotBlank() }.joinToString(" · "), 11.sp, c = P.gray600, maxLines = 1)
+        }
+        Txt(enDias(t.toLocalDate()).cap(), 11.sp, FontWeight.SemiBold, if (dias <= 3) P.red700 else f.texto)
+      }
+    }
+  }
+  if (abierto) {
+    val cerrar = { abierto = false; editando = null }
+    ItemDialog(
+      listOf(m), editando, null, LocalDate.now(), if (estado == Estado.REGULAR) TipoItem.FINAL else TipoItem.PARCIAL,
+      { c -> scope.launch { repo.aplicar(c) }; cerrar() }, cerrar,
+      codigoInicial = m.materia.codigo, tipos = listOf(TipoItem.PARCIAL, TipoItem.ENTREGA, TipoItem.FINAL),
+    )
+  }
+}
+
 @Composable
 private fun FilaClase(fecha: LocalDate, txt: String, fondo: Color, color: Color, onClick: () -> Unit) = Fila(onClick) {
   Txt(fecha.atStartOfDay().fmt("EEEE d/M").cap(), 13.sp, modifier = Modifier.weight(1f))
@@ -288,11 +414,11 @@ private fun FilaClase(fecha: LocalDate, txt: String, fondo: Color, color: Color,
 }
 
 @Composable
-private fun FechaBoton(label: String, valor: LocalDate?, sugerida: LocalDate, onChange: (LocalDate) -> Unit) {
+private fun FechaBoton(label: String, valor: LocalDate?, sugerida: LocalDate, conAnio: Boolean = false, onChange: (LocalDate) -> Unit) {
   val ctx = androidx.compose.ui.platform.LocalContext.current
   val v = valor ?: sugerida
   OutlinedButton({ android.app.DatePickerDialog(ctx, { _, y, mo, d -> onChange(LocalDate.of(y, mo + 1, d)) }, v.year, v.monthValue - 1, v.dayOfMonth).show() }) {
-    Text(valor?.let { "$label ${it.dayOfMonth}/${it.monthValue}" } ?: label)
+    Text(valor?.let { if (conAnio) "${it.dayOfMonth}/${it.monthValue}/${it.year}" else "$label ${it.dayOfMonth}/${it.monthValue}" } ?: label)
   }
 }
 
@@ -368,12 +494,19 @@ internal fun errorNota(t: String, min: Int): String? =
 
 /* ---------------- Formulario único: parcial, final, trámite o recordatorio ---------------- */
 
-enum class TipoItem(val nombre: String) { PARCIAL("Parcial"), FINAL("Final"), TRAMITE("Trámite"), RECORDATORIO("Recordatorio") }
+enum class TipoItem(val nombre: String) { PARCIAL("Parcial"), ENTREGA("Entrega / TP"), FINAL("Final"), TRAMITE("Trámite"), RECORDATORIO("Recordatorio") }
 
 fun TipoEvento.item() = TipoItem.valueOf(name)
 
 /** Lo que hay que guardar/borrar al confirmar (puede cambiar de evento a recordatorio y viceversa). */
 data class CambioItem(val guardarEvento: Evento? = null, val guardarRecordatorio: Recordatorio? = null, val borrarEvento: Evento? = null, val borrarRecordatorio: Recordatorio? = null)
+
+suspend fun Repo.aplicar(c: CambioItem) {
+  c.borrarEvento?.let { borrarEvento(it) }
+  c.borrarRecordatorio?.let { borrarRecordatorio(it) }
+  c.guardarEvento?.let { guardarEvento(it) }
+  c.guardarRecordatorio?.let { guardarRecordatorio(it) }
+}
 
 fun LocalDateTime.aMinuto(): LocalDateTime = truncatedTo(ChronoUnit.MINUTES)
 
@@ -381,12 +514,13 @@ fun LocalDateTime.aMinuto(): LocalDateTime = truncatedTo(ChronoUnit.MINUTES)
 fun ItemDialog(
   materias: List<MateriaVista>, evento: Evento?, recordatorio: Recordatorio?, dia: LocalDate, tipoInicial: TipoItem,
   onConfirmar: (CambioItem) -> Unit, onCerrar: () -> Unit,
+  codigoInicial: String? = null, tipos: List<TipoItem> = TipoItem.entries,
 ) {
   val nuevo = evento == null && recordatorio == null
   var tipo by remember { mutableStateOf(evento?.tipo?.item() ?: if (recordatorio != null) TipoItem.RECORDATORIO else tipoInicial) }
   var titulo by remember { mutableStateOf(evento?.titulo ?: recordatorio?.titulo ?: "") }
   var extra by remember { mutableStateOf(evento?.lugar ?: recordatorio?.detalle ?: "") }
-  var codigo by remember { mutableStateOf(evento?.codigo ?: recordatorio?.codigo) }
+  var codigo by remember { mutableStateOf(evento?.codigo ?: recordatorio?.codigo ?: codigoInicial) }
   var cuando by remember {
     mutableStateOf(
       (evento?.fechaHora ?: recordatorio?.fechaHora)?.aFecha()?.aMinuto()
@@ -399,12 +533,13 @@ fun ItemDialog(
     title = { Text(if (nuevo) "Agregar" else "Editar") },
     text = {
       Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Opciones(TipoItem.entries.map { it to it.nombre }, tipo) { tipo = it }
-        Campo(if (esRec) "Qué tenés que hacer" else "Título (ej. 2.º parcial)", titulo) { titulo = it }
+        Opciones(tipos.map { it to it.nombre }, tipo) { tipo = it }
+        val ejemplo = when (tipo) { TipoItem.ENTREGA -> "TP 2"; TipoItem.FINAL -> "Final"; TipoItem.TRAMITE -> "Inscripción a materias"; else -> "2.º parcial" }
+        Campo(if (esRec) "Qué tenés que hacer" else "Título (ej. $ejemplo)", titulo) { titulo = it }
         CampoFechaHora(cuando) { cuando = it.aMinuto() }
         Campo(if (esRec) "Detalle (opcional)" else "Lugar / aula", extra) { extra = it }
         if (tipo != TipoItem.TRAMITE) SelectorMateria(materias, codigo) { codigo = it }
-        Txt(if (esRec) "Te avisamos a la hora exacta." else "Te avisamos 24 h y 1 h antes.", 11.sp, c = P.gray600)
+        Txt(when (tipo) { TipoItem.RECORDATORIO -> "Te avisamos a la hora exacta."; TipoItem.TRAMITE -> "Te avisamos 24 h y 1 h antes."; else -> "Te avisamos 3 días, 24 h y 1 h antes." }, 11.sp, c = P.gray600)
       }
     },
     confirmButton = {
@@ -428,7 +563,6 @@ fun ItemDialog(
     },
   )
 }
-
 
 /** Elige entre las materias que estás cursando o con final pendiente. */
 @Composable

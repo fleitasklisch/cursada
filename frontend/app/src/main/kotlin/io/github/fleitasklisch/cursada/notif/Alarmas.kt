@@ -41,6 +41,7 @@ import io.github.fleitasklisch.cursada.data.db.EstadoAsistencia
 import io.github.fleitasklisch.cursada.data.db.Modalidad
 import io.github.fleitasklisch.cursada.data.db.TipoEvento
 import io.github.fleitasklisch.cursada.data.ocurrenciaVigente
+import io.github.fleitasklisch.cursada.data.textoFaltas
 import io.github.fleitasklisch.cursada.widget.Widgets
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -79,6 +80,9 @@ object Sincronizador {
       s.eventos.forEach { e ->
         val canal = if (e.tipo == TipoEvento.TRAMITE) Canal.RECORDATORIOS else Canal.EXAMENES
         val texto = listOf(s.nombre(e.codigo), e.lugar).filter { it.isNotBlank() }.joinToString(" · ")
+        if (e.tipo != TipoEvento.TRAMITE) {
+          add(Alarma("ev${e.id}-3d", e.fechaHora - TimeUnit.DAYS.toMillis(3), canal, "En 3 días: ${e.titulo}", texto, e.tipo.filtro(), e.fechaHora))
+        }
         add(Alarma("ev${e.id}-24h", e.fechaHora - TimeUnit.HOURS.toMillis(24), canal, "Mañana: ${e.titulo}", texto, e.tipo.filtro(), e.fechaHora))
         add(Alarma("ev${e.id}-1h", e.fechaHora - TimeUnit.HOURS.toMillis(1), canal, "En 1 hora: ${e.titulo}", texto, e.tipo.filtro(), e.fechaHora))
       }
@@ -100,9 +104,19 @@ object Sincronizador {
           val intento = generateSequence(ini.minusMinutes(15)) { it.plusMinutes(15) }.takeWhile { it.isBefore(fin) }.firstOrNull { it.isAfter(ahoraLdt) }
             ?: return@repeat
           val lugar = if (h.modalidad == Modalidad.VIRTUAL) "Virtual" else h.aula
-          val texto = if (intento.isBefore(ini)) listOf("Empieza a las ${ini.format(HORA)}", lugar) else listOf("¿Fuiste a clase? Marcá tu asistencia", lugar)
+          // Si quedan pocas faltas, lo decimos en la misma notificación.
+          val faltas = s.faltasRestantes(h.codigo)?.takeIf { it <= 2 }?.let(::textoFaltas).orEmpty()
+          val texto = if (intento.isBefore(ini)) listOf("Empieza a las ${ini.format(HORA)}", lugar, faltas) else listOf("¿Fuiste a clase? Marcá tu asistencia", faltas, lugar)
           add(Alarma("cl${h.id}", intento.aMillis(), Canal.CLASES, s.nombre(h.codigo), texto.filter { it.isNotBlank() }.joinToString(" · "), Filtro.CLASE, ini.aMillis(), h.id, h.codigo))
           return@forEach
+        }
+      }
+      // Vencimiento de la regularidad: 90, 30 y 7 días antes, y el mismo día (a las 10).
+      s.vencimientos.forEach { (cod, vence) ->
+        listOf(90L, 30L, 7L, 0L).forEach { antes ->
+          val titulo = if (antes == 0L) "Hoy vence tu regularidad de ${s.nombre(cod)}" else "Tu regularidad de ${s.nombre(cod)} vence en $antes días"
+          val texto = if (antes == 0L) "Si no rendiste el final, vas a tener que recursarla" else "Anotate al próximo turno de final para no tener que recursarla"
+          add(Alarma("reg$cod-$antes", vence.minusDays(antes).atTime(10, 0).aMillis(), Canal.EXAMENES, titulo, texto, Filtro.FINAL, vence.atTime(10, 0).aMillis(), exacta = false))
         }
       }
       // Despertador silencioso a medianoche para que los widgets cambien de día (no necesita ser exacto).
@@ -205,6 +219,7 @@ class AccionNotif : BroadcastReceiver() {
           PRESENTE, AUSENTE -> intent.getStringExtra("codigo")?.let { cod ->
             val fecha = intent.getLongExtra("momento", System.currentTimeMillis()).aFecha().toLocalDate().toEpochDay()
             repo.marcarAsistencia(Asistencia(cod, fecha, if (intent.action == PRESENTE) EstadoAsistencia.PRESENTE else EstadoAsistencia.AUSENTE))
+            if (intent.action == AUSENTE) MantenimientoWorker.ahora(context) // por si con esta falta quedás al límite
           }
           POSPONER -> repo.dao.recordatorio(id)?.let {
             repo.guardarRecordatorio(it.copy(fechaHora = LocalDateTime.now().plusMinutes(10).truncatedTo(ChronoUnit.MINUTES).aMillis()))
@@ -233,6 +248,7 @@ private fun abrirApp(context: Context): PendingIntent =
 
 private val Filtro.caja get() = when (this) {
   Filtro.PARCIAL -> R.drawable.caja_unaj
+  Filtro.ENTREGA -> R.drawable.caja_violet
   Filtro.FINAL -> R.drawable.caja_amber
   Filtro.TRAMITE -> R.drawable.caja_gray
   Filtro.RECORDATORIO -> R.drawable.caja_red
@@ -272,20 +288,38 @@ class MantenimientoWorker(context: Context, params: WorkerParameters) : Coroutin
     return Result.success()
   }
 
-  /** Avisa una vez por día si alguna cursada está por debajo del mínimo de asistencia. */
+  /**
+   * Con fecha de fin: avisa cuando te queda 1 falta, ninguna o te pasaste (una vez por cada cambio).
+   * Sin fecha de fin: avisa una vez por día si el porcentaje está por debajo del mínimo.
+   */
   private suspend fun revisarAsistencia() {
     val s = Repo.get(applicationContext).instantanea()
-    val (codigo, pct) = s.peorAsistencia ?: return
-    if (pct >= s.plan.asistenciaMinima) return
+    val min = s.plan.asistenciaMinima
     val prefs = applicationContext.getSharedPreferences("asistencia", Context.MODE_PRIVATE)
-    val hoy = LocalDate.now().toString()
-    if (prefs.getString("ultimo", null) == hoy) return
-    prefs.edit { putString("ultimo", hoy) }
-    Notificaciones.mostrar(
-      applicationContext, Canal.ASISTENCIA,
-      "Asistencia baja en ${s.nombre(codigo)}",
-      "Vas $pct% · el mínimo es ${s.plan.asistenciaMinima}%",
-    )
+    s.cursadas.filter { it.estado == io.github.fleitasklisch.cursada.data.db.Estado.CURSANDO }.forEach { c ->
+      val a = s.asistencia(c.codigo)
+      val restantes = a.faltasRestantes(min)
+      val nombre = s.nombre(c.codigo)
+      if (restantes != null) {
+        val clave = "faltas-${c.codigo}"
+        val antes = prefs.getInt(clave, Int.MAX_VALUE)
+        prefs.edit { putInt(clave, restantes) }
+        if (restantes > 1 || restantes >= antes) return@forEach // solo cuando empeora y ya está al límite
+        val titulo = when {
+          restantes < 0 -> "Te pasaste de faltas en $nombre"
+          restantes == 0 -> "No podés faltar más a $nombre"
+          else -> "Te queda 1 falta en $nombre"
+        }
+        val texto = "Faltaste ${a.ausentes} de ${a.totalClases} clases · mínimo $min %" + if (restantes < 0) " · hablalo con tu profe" else ""
+        Notificaciones.mostrar(applicationContext, Canal.ASISTENCIA, titulo, texto, "faltas-${c.codigo}".hashCode())
+      } else {
+        val pct = a.pct ?: return@forEach
+        val hoy = LocalDate.now().toString()
+        if (pct >= min || prefs.getString("ultimo-${c.codigo}", null) == hoy) return@forEach
+        prefs.edit { putString("ultimo-${c.codigo}", hoy) }
+        Notificaciones.mostrar(applicationContext, Canal.ASISTENCIA, "Asistencia baja en $nombre", "Vas $pct % · el mínimo es $min %")
+      }
+    }
   }
 
   companion object {

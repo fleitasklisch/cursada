@@ -59,5 +59,9 @@ object Paleta {
   val unaj800 = Color(0xFF0F5982)
   val unaj900 = Color(0xFF0E4A6B)
   val unaj950 = Color(0xFF092F45)
+  // Entregas y TPs
+  val violet100 = Color(0xFFEFEAFB)
+  val violet500 = Color(0xFF7B5BD6)
+  val violet800 = Color(0xFF4A2E99)
   val white = Color(0xFFFFFFFF)
 }

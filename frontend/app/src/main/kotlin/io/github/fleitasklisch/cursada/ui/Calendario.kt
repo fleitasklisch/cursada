@@ -41,6 +41,7 @@ import java.time.YearMonth
 /** Tipos que muestra la agenda; cada chip de filtro es también la referencia de color. */
 enum class Filtro(val nombre: String, val punto: Color, val fondo: Color, val texto: Color) {
   PARCIAL("Parciales", P.unaj500, P.unaj100, P.unaj800),
+  ENTREGA("Entregas", P.violet500, P.violet100, P.violet800),
   FINAL("Finales", P.amber500, P.amber100, P.amber800),
   TRAMITE("Trámites", P.gray400, P.gray200, P.gray700),
   RECORDATORIO("Recordatorios", P.red500, P.red100, P.red700),
@@ -51,13 +52,14 @@ fun TipoEvento.filtro() = Filtro.valueOf(name)
 
 private data class ItemAgenda(
   val cuando: LocalDateTime, val filtro: Filtro, val titulo: String, val detalle: String,
-  val evento: Evento? = null, val rec: Recordatorio? = null,
+  val evento: Evento? = null, val rec: Recordatorio? = null, val materia: String? = null,
 )
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Calendario(
   plan: PlanEstudios, eventos: List<Evento>, recordatorios: List<Recordatorio>, horarios: List<Horario>,
+  vencimientos: List<Pair<String, LocalDate>>, onMateria: (String) -> Unit,
   onNuevo: (LocalDate) -> Unit, onEditarEvento: (Evento) -> Unit, onEditarRecordatorio: (Recordatorio) -> Unit, onToggle: (Recordatorio) -> Unit,
 ) {
   var mesTxt by rememberSaveable { mutableStateOf(YearMonth.now().toString()) }
@@ -73,6 +75,8 @@ fun Calendario(
     ItemAgenda(e.fechaHora.aFecha(), e.tipo.filtro(), listOfNotNull(e.titulo, nombre(e.codigo)).joinToString(" · "), e.lugar, evento = e)
   } + recordatorios.filter { on(Filtro.RECORDATORIO) }.map { r ->
     ItemAgenda(r.fechaHora.aFecha(), Filtro.RECORDATORIO, r.titulo, listOfNotNull(nombre(r.codigo), r.detalle.ifBlank { null }).joinToString(" · "), rec = r)
+  } + vencimientos.filter { on(Filtro.FINAL) }.map { (cod, d) ->
+    ItemAgenda(d.atStartOfDay(), Filtro.FINAL, "Vence la regularidad · ${nombre(cod) ?: cod}", "Después hay que recursarla", materia = cod)
   }
   val clasesDe = { d: LocalDate ->
     if (!on(Filtro.CLASE)) emptyList()
@@ -134,15 +138,15 @@ fun Calendario(
 
   Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
     TituloSeccion(if (sel == LocalDate.now()) "Agenda" else "Desde el ${sel.fmtDia()}", "+ Agregar") { onNuevo(sel) }
-    if (lista.isEmpty()) Tarjeta { Txt("Nada por acá. Tocá «+ Agregar» para cargar un parcial, final, trámite o recordatorio.", 12.sp, c = P.gray600) }
+    if (lista.isEmpty()) Tarjeta { Txt("Nada por acá. Tocá «+ Agregar» para cargar un parcial, entrega, final, trámite o recordatorio.", 12.sp, c = P.gray600) }
     else Lista {
       lista.forEach { i ->
-        val click: (() -> Unit)? = i.evento?.let { { onEditarEvento(it) } } ?: i.rec?.let { { onEditarRecordatorio(it) } }
+        val click: (() -> Unit)? = i.evento?.let { { onEditarEvento(it) } } ?: i.rec?.let { { onEditarRecordatorio(it) } } ?: i.materia?.let { { onMateria(it) } }
         Fila(click) {
           CajaFecha("${i.cuando.dayOfMonth}", i.cuando.fmt("EEE").take(3), i.filtro.fondo, i.filtro.texto)
           Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Txt(i.titulo, 13.sp, SemiBold, if (i.rec?.hecho == true) P.gray500 else P.gray900, maxLines = 2, tachado = i.rec?.hecho == true)
-            Txt(listOf(if (i.filtro == Filtro.CLASE) "" else i.cuando.fmt("HH:mm"), i.detalle).filter { it.isNotBlank() }.joinToString(" · "), 11.sp, c = P.gray600, maxLines = 1)
+            Txt(listOf(if (i.filtro == Filtro.CLASE || i.materia != null) "" else i.cuando.fmt("HH:mm"), i.detalle).filter { it.isNotBlank() }.joinToString(" · "), 11.sp, c = P.gray600, maxLines = 1)
           }
           i.rec?.let { r -> Check(r.hecho) { onToggle(r) } }
         }
