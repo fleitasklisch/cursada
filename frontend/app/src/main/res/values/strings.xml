@@ -1,9 +1,9 @@
 <resources>
     <string name="app_name">Cursada</string>
-    <string name="widget_hoy">Hoy: clases y entregas del día</string>
-    <string name="widget_proximo_final">Cuenta regresiva al próximo parcial, entrega o final</string>
-    <string name="widget_avance">Avance en la carrera y promedio</string>
-    <string name="widget_proxima_clase">Próxima clase y aula</string>
-    <string name="widget_asistencia">Alerta de asistencia</string>
-    <string name="widget_recordatorio">Recordatorio rápido: tildar o crear</string>
+    <string name="widget_hoy">Agenda: clases y entregas de los próximos 7 días</string>
+    <string name="widget_proximo_final">Cuenta regresiva a tus parciales, entregas y finales</string>
+    <string name="widget_avance">Avance, promedio y meta</string>
+    <string name="widget_proxima_clase">Próxima clase; marcá si fuiste</string>
+    <string name="widget_asistencia">Asistencia de tus materias en curso</string>
+    <string name="widget_recordatorio">Recordatorios: tildar o crear</string>
 </resources>

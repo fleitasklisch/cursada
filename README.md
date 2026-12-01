@@ -134,16 +134,16 @@ Se abre tocando cualquier materia.
 
 ## Widgets
 
-Están hechos con Jetpack Glance. Se agregan desde **Ajustes › Widgets** o con el método habitual: mantener apretado el fondo de pantalla › Widgets › Cursada.
+Están hechos con Jetpack Glance. Los widgets de Android no reconocen el deslizamiento lateral, así que para avanzar se toca (o se usan las flechas); las listas sí se pueden deslizar hacia arriba y abajo. Cada widget recuerda su propia vista, aunque tengas dos iguales. Se agregan desde **Ajustes › Widgets** o con el método habitual: mantener apretado el fondo de pantalla › Widgets › Cursada.
 
-| Widget | Qué muestra |
-|---|---|
-| **Hoy** | La agenda del día: clases (con aula o «Virtual»), parciales, finales, trámites y recordatorios, y cuántas cosas más tenés en la semana. |
-| **Próxima clase** | La próxima clase y cuándo empieza. |
-| **Próxima evaluación** | El parcial, entrega o final más cercano, con la cantidad de días que faltan. Toma el color del tipo (azul, violeta o ámbar). |
-| **Avance** | Un anillo con el % de la carrera y tu promedio. Se adapta al tamaño del widget. |
-| **Asistencia** | La materia con la peor asistencia, su porcentaje y cuántas veces más podés faltar. |
-| **Recordatorio** | El próximo recordatorio pendiente. Se puede marcar como hecho desde el widget. |
+| Widget | Qué muestra | Interacción |
+|---|---|---|
+| **Hoy** | Agenda de los próximos 7 días agrupada por día («Hoy», «Mañana», «Jueves 3»): clases (con aula o «Virtual»), parciales, entregas, finales, trámites y recordatorios. | Scroll vertical para ver todo. Tocar abre el Calendario. |
+| **Próxima clase** | La próxima clase, cuándo empieza y dónde. Desde 15 minutos antes de una clase de hoy (y hasta medianoche) pregunta «¿Fuiste a …?». | **Fui / Falté** marca la asistencia sin abrir la app. Tocar recorre las próximas 5 clases («Después · Mié 15:00»). |
+| **Próxima evaluación** | Un parcial, entrega o final con los días que faltan, en el color de su tipo (azul, violeta o ámbar). | **‹ ›** recorre todas las fechas que vienen; los puntitos marcan cuál estás viendo. |
+| **Avance** | Tres vistas: anillo con el % de la carrera; promedio; y meta, con el promedio que necesitás en las materias que faltan para llegar a la que fijaste. | Tocar pasa a la vista siguiente. |
+| **Asistencia** | Porcentaje de una materia en curso y cuántas veces más podés faltar. Empieza por la más comprometida. | Tocar pasa a la siguiente materia. |
+| **Recordatorio** | Todos los recordatorios pendientes. | Scroll vertical; el círculo los marca como hechos y **+** crea uno nuevo. |
 
 - Se actualizan cada vez que cambiás algo en la app.
 - También se actualizan periódicamente, en el mantenimiento de cada 3 h y en el refresco de medianoche.

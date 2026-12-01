@@ -234,18 +234,23 @@ class Repo(private val context: Context) {
 
   /* ---------- Lecturas para widgets y notificaciones ---------- */
 
-  private fun armar(c: List<Cursada>, h: List<Horario>, e: List<Evento>, r: List<Recordatorio>, a: List<Asistencia>): Instantanea {
+  private fun armar(c: List<Cursada>, h: List<Horario>, e: List<Evento>, r: List<Recordatorio>, a: List<Asistencia>, p: Perfil?): Instantanea {
     val ahora = System.currentTimeMillis()
     val prom = c.filter { it.estado == Estado.APROBADA }.mapNotNull { it.notaFinal }.filter { it in 1.0..10.0 }.average().takeIf { !it.isNaN() }
     val cursando = c.filter { it.estado == Estado.CURSANDO }.map { it.codigo }.toSet()
-    return Instantanea(plan, c, h.filter { it.codigo in cursando }, e.filter { it.fechaHora >= ahora }, r.filter { !it.hecho }, a, resumir(Perfil(), c, prom))
+    return Instantanea(plan, c, h.filter { it.codigo in cursando }, e.filter { it.fechaHora >= ahora }, r.filter { !it.hecho }, a, resumir(p ?: Perfil(), c, prom))
   }
 
   suspend fun instantanea(): Instantanea =
-    armar(dao.cursadasAhora(), dao.horariosAhora(), dao.eventosDesde(0), dao.pendientesAhora(), dao.asistenciasAhora())
+    armar(dao.cursadasAhora(), dao.horariosAhora(), dao.eventosDesde(0), dao.pendientesAhora(), dao.asistenciasAhora(), dao.perfilAhora())
 
+  // El perfil trae la meta de promedio que muestra el widget «Mi carrera».
   val instantaneaFlow: Flow<Instantanea> =
-    combine(dao.cursadas(), dao.horarios(), dao.eventos(), dao.recordatorios(), dao.asistencias(), ::armar)
+    combine(
+      combine(dao.cursadas(), dao.horarios(), dao.eventos(), dao.recordatorios(), dao.asistencias(), ::Quinteto), dao.perfil(),
+    ) { (c, h, e, r, a), p -> armar(c, h, e, r, a, p) }
+
+  private data class Quinteto(val c: List<Cursada>, val h: List<Horario>, val e: List<Evento>, val r: List<Recordatorio>, val a: List<Asistencia>)
 
   companion object {
     @Volatile private var instancia: Repo? = null
@@ -289,6 +294,42 @@ data class Instantanea(
 
   /** Próxima evaluación (parcial, entrega o final), la más cercana. */
   val proximaEvaluacion: Evento? get() = eventos.firstOrNull { it.tipo != TipoEvento.TRAMITE }
+
+  /** Todos los parciales, entregas y finales que vienen, del más cercano al más lejano. */
+  val evaluaciones: List<Evento> get() = eventos.filter { it.tipo != TipoEvento.TRAMITE }.sortedBy { it.fechaHora }
+
+  /** (código, porcentaje) de cada cursada con asistencia, de la más comprometida a la más holgada. */
+  val asistenciasEnCurso: List<Pair<String, Int>>
+    get() = cursadas.filter { it.estado == Estado.CURSANDO }
+      .mapNotNull { c -> asistencia(c.codigo).pct?.let { c.codigo to it } }.sortedBy { it.second }
+
+  /** Las próximas [n] clases en orden, aunque sean de la misma materia (hasta dos semanas adelante). */
+  fun proximasClasesSeguidas(n: Int, desde: LocalDateTime = LocalDateTime.now()): List<Pair<LocalDateTime, Horario>> =
+    (0L..13L).asSequence().flatMap { d ->
+      val dia = desde.toLocalDate().plusDays(d)
+      clasesDe(dia).map { dia.atStartOfDay().plusMinutes(it.inicio.toLong()) to it }
+    }.filter { it.first > desde }.take(n).toList()
+
+  /**
+   * Clase de hoy que ya empezó (o empieza en 15 min, cuando llega la notificación) y todavía no se marcó,
+   * dentro de las fechas de cursada: el widget pregunta si fuiste.
+   */
+  fun claseSinMarcar(ahora: LocalDateTime = LocalDateTime.now()): Horario? {
+    val hoy = ahora.toLocalDate()
+    val min = ahora.hour * 60 + ahora.minute
+    return clasesDe(hoy).lastOrNull { h ->
+      val c = cursadas.find { it.codigo == h.codigo }
+      val inicio = c?.inicioCursada
+      h.inicio - 15 <= min && !marcada(h.codigo, hoy) && inicio != null && hoy.toEpochDay() >= inicio &&
+        (c.finCursada?.let { hoy.toEpochDay() <= it } ?: true)
+    }
+  }
+
+  /** Calculadora de meta con las notas finales cargadas. */
+  fun meta(objetivo: Double) = Meta(
+    objetivo, cursadas.mapNotNull { it.notaFinal?.takeIf { n -> n in 1.0..10.0 } },
+    (resumen.total - resumen.aprobadas).coerceAtLeast(0), plan.notaAprobacion,
+  )
 
   fun marcada(codigo: String, fecha: LocalDate) = asistencias.any { it.codigo == codigo && it.fecha == fecha.toEpochDay() }
 }
