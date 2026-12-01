@@ -25,6 +25,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -88,11 +94,16 @@ fun Saludo(titulo: String, bajada: String) = Column(verticalArrangement = Arrang
 /** Pastillas de sección (componente «Tab» del diseño). */
 @Composable
 fun Pastillas(opciones: List<String>, actual: Int, onSelect: (Int) -> Unit) {
-  Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
+  val scroll = rememberScrollState()
+  val posiciones = remember { mutableStateMapOf<Int, Int>() }
+  val margen = with(LocalDensity.current) { 24.dp.roundToPx() }
+  // Desplaza la fila para que la pastilla elegida quede a la vista.
+  LaunchedEffect(actual, posiciones[actual]) { posiciones[actual]?.let { scroll.animateScrollTo((it - margen).coerceAtLeast(0)) } }
+  Row(Modifier.horizontalScroll(scroll), Arrangement.spacedBy(8.dp)) {
     opciones.forEachIndexed { i, o ->
       val activo = i == actual
       Box(
-        Modifier.clip(CircleShape).background(if (activo) P.unaj800 else P.unaj100).clickable { onSelect(i) }
+        Modifier.onPlaced { posiciones[i] = it.positionInParent().x.toInt() }.clip(CircleShape).background(if (activo) P.unaj800 else P.unaj100).clickable { onSelect(i) }
           .padding(horizontal = 16.dp, vertical = 8.dp),
       ) { Txt(o, 12.sp, if (activo) SemiBold else FontWeight.Medium, if (activo) P.white else P.unaj800) }
     }

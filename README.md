@@ -41,8 +41,22 @@ App para Android que te ayuda a organizar la Licenciatura en Economía de la Uni
   - Si te alcanza con aprobar, muestra la nota mínima.
 - **Próxima fecha importante:** prioriza los finales.
 - **Cursando ahora:** las materias en curso con su horario y modalidad.
-- **Plan de estudios:** las materias por año (1.º a 5.º), más Optativas y Extracurriculares.
+- **Plan de estudios:** las materias por año (1.º a 5.º), más Optativas y Extracurriculares. Al abrir la app se muestra el primer año que todavía tiene materias sin aprobar.
   - Cada materia muestra su número, su estado y, si está bloqueada, qué correlativas te faltan («Te falta aprobar/regularizar: 8, 9»).
+
+### Festejos
+Cuando marcás una materia como **Aprobada** y cerrás su ficha, la app festeja con confeti hecho de las formas del logo: cuadraditos, puntos, anillos «C» y tiras, en los colores de la app. Hay tres niveles:
+
+| Nivel | Cuándo | Qué pasa |
+|---|---|---|
+| Materia | Aprobás cualquier materia | Una ráfaga desde abajo, un cartel «¡Aprobaste!» con la materia y la nota, y una vibración corta. No interrumpe. |
+| Título intermedio | Aprobás la última de las materias 1 a 21 | Cañones desde las dos esquinas, lluvia de confeti, un cartel «¡Ya sos Analista Económico/a!» y una vibración más larga. |
+| Carrera | Aprobás la última materia del plan | Cañones, fuegos artificiales con dorado, lluvia que sigue mientras el cartel está abierto, «¡Te recibiste!» con tu nombre y tu promedio final, y la vibración más larga. |
+
+Para verlos sin aprobar nada, solo en builds de depuración:
+```bash
+adb shell am start -n ar.edu.unaj.economia/.MainActivity --es destino festejo-materia   # o festejo-intermedio / festejo-carrera
+```
 
 ### Estadísticas
 Se abren tocando la tarjeta azul. Para volver usás «‹ Mi carrera» o el botón atrás.
@@ -50,7 +64,9 @@ Se abren tocando la tarjeta azul. Para volver usás «‹ Mi carrera» o el bot�
 - **Arriba:** porcentaje del plan aprobado, promedio actual y año estimado de egreso.
   - El egreso se calcula con tu ritmo de materias por año desde el año de ingreso.
 - **Plan por año:** una barra por año, partida por estado: aprobadas, final pendiente, cursando y por cursar.
-- **Título intermedio:** cuánto te falta para *Analista Económico/a* (materias 1 a 21).
+- **Título intermedio y título de grado:** dos tarjetas con lo que te falta para *Analista Económico/a* (materias 1 a 21) y para *Licenciado/a en Economía* (todo el plan).
+  - Cuando completás las materias aparece el botón **«Ya lo tramité»**. Al tocarlo, la tarjeta cambia a un fondo oscuro con una escarapela con el isologo (celeste para el intermedio, dorada para el de grado), el título y tu nombre.
+  - Con **«Aún no lo tramité»** vuelve a la versión anterior.
 - **Tu meta de promedio:**
   - El detalle de la calculadora, con un reparto concreto («13 con 7 y 12 con 8»).
   - Una franja con el promedio mínimo y el máximo que todavía podés alcanzar.
@@ -143,6 +159,7 @@ Están hechos con Jetpack Glance. Se agregan desde **Ajustes › Widgets** o con
 | `USE_EXACT_ALARM` / `SCHEDULE_EXACT_ALARM` | Programar alarmas exactas. |
 | `RECEIVE_BOOT_COMPLETED` | Reprogramar las alarmas al reiniciar el teléfono. |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Pedir que el sistema no frene la app. |
+| `VIBRATE` | Vibración de los festejos. |
 
 ---
 
@@ -195,6 +212,7 @@ unaj-app/
             │       ├── App.kt            # Navegación por secciones y diálogos
             │       ├── MiCarrera.kt      # Pantalla principal + calculadora de meta
             │       ├── Estadisticas.kt   # Gráficos
+            │       ├── Festejo.kt        # Confeti y carteles al aprobar
             │       ├── Asignaturas.kt
             │       ├── Calendario.kt
             │       ├── Editores.kt       # Ficha de materia, asistencia, horarios, notas, formularios
@@ -334,11 +352,11 @@ Instalar encima de una versión anterior (`-r`) **conserva los datos**: Room apl
 
 ## Base de datos
 
-Es Room, archivo `unaj.db`, **versión 3**.
+Es Room, archivo `unaj.db`, **versión 4**.
 
 | Tabla | Contenido |
 |---|---|
-| `perfil` | `nombre`, `anioIngreso`, `promedioObjetivo` (una sola fila, `id = 1`) |
+| `perfil` | `nombre`, `anioIngreso`, `promedioObjetivo`, `intermedioTramitado`, `tituloTramitado` (una sola fila, `id = 1`) |
 | `cursada` | Por materia: `estado` (PENDIENTE/CURSANDO/REGULAR/APROBADA), `notaFinal`, `fechaAprobacion`, `comision`, `profesor`, `periodo`, `inicioCursada`, `finCursada` (epochDay) |
 | `horario` | `codigo`, `diaSemana` (1 = lunes … 7 = domingo), `inicio`/`fin` (minutos desde las 00:00), `aula`, `modalidad` (PRESENCIAL/VIRTUAL) |
 | `nota` | Parciales, recuperatorios y TPs: `codigo`, `tipo`, `valor`, `fecha` |
@@ -352,6 +370,7 @@ Las migraciones están en `data/db/Db.kt` y conservan los datos existentes.
 
 - **1 → 2:** fechas de cursada, modalidad de los horarios y tabla `asistencia`.
 - **2 → 3:** `perfil.promedioObjetivo`.
+- **3 → 4:** `perfil.intermedioTramitado` y `perfil.tituloTramitado`.
 
 Para agregar un campo:
 1. Sumalo a la entidad con un valor por defecto.

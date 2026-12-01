@@ -146,7 +146,7 @@ fun PerfilDialog(actual: Perfil, onGuardar: (Perfil) -> Unit, onCerrar: () -> Un
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MateriaSheet(repo: Repo, m: MateriaVista, onCerrar: () -> Unit) {
+fun MateriaSheet(repo: Repo, m: MateriaVista, onAprobada: (String) -> Unit = {}, onCerrar: () -> Unit) {
   val scope = rememberCoroutineScope()
   val base = m.cursada ?: Cursada(m.materia.codigo)
   var estado by remember { mutableStateOf(base.estado) }
@@ -165,7 +165,12 @@ fun MateriaSheet(repo: Repo, m: MateriaVista, onCerrar: () -> Unit) {
     }
   }
 
-  ModalBottomSheet({ guardar(); onCerrar() }, containerColor = P.white) {
+  ModalBottomSheet({
+    val recienAprobada = estado == Estado.APROBADA && m.cursada?.estado != Estado.APROBADA
+    guardar()
+    if (recienAprobada) onAprobada(m.materia.codigo)
+    onCerrar()
+  }, containerColor = P.white) {
     Column(
       Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding(),
       verticalArrangement = Arrangement.spacedBy(12.dp),

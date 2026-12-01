@@ -23,7 +23,11 @@ import androidx.room.Transaction
 
 @Serializable
 @Entity(tableName = "perfil")
-data class Perfil(@PrimaryKey val id: Int = 1, val nombre: String = "", val anioIngreso: Int? = null, val promedioObjetivo: Double? = null)
+data class Perfil(
+  @PrimaryKey val id: Int = 1, val nombre: String = "", val anioIngreso: Int? = null, val promedioObjetivo: Double? = null,
+  @ColumnInfo(defaultValue = "0") val intermedioTramitado: Boolean = false,
+  @ColumnInfo(defaultValue = "0") val tituloTramitado: Boolean = false,
+)
 
 enum class Estado { PENDIENTE, CURSANDO, REGULAR, APROBADA }
 
@@ -192,7 +196,7 @@ interface UnajDao {
 
 @Database(
   entities = [Perfil::class, Cursada::class, Horario::class, Nota::class, Evento::class, Recordatorio::class, Asistencia::class],
-  version = 3,
+  version = 4,
   exportSchema = false,
 )
 abstract class UnajDb : RoomDatabase() {
@@ -211,12 +215,20 @@ abstract class UnajDb : RoomDatabase() {
     override fun migrate(db: SupportSQLiteDatabase) = db.execSQL("ALTER TABLE perfil ADD COLUMN promedioObjetivo REAL")
   }
 
+  /** v4: si ya tramitó el título intermedio y el de grado. */
+  object V3_V4 : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+      db.execSQL("ALTER TABLE perfil ADD COLUMN intermedioTramitado INTEGER NOT NULL DEFAULT 0")
+      db.execSQL("ALTER TABLE perfil ADD COLUMN tituloTramitado INTEGER NOT NULL DEFAULT 0")
+    }
+  }
+
   abstract fun dao(): UnajDao
 
   companion object {
     @Volatile private var instancia: UnajDb? = null
     fun get(context: Context): UnajDb = instancia ?: synchronized(this) {
-      instancia ?: Room.databaseBuilder(context.applicationContext, UnajDb::class.java, "unaj.db").addMigrations(V1_V2, V2_V3).build().also { instancia = it }
+      instancia ?: Room.databaseBuilder(context.applicationContext, UnajDb::class.java, "unaj.db").addMigrations(V1_V2, V2_V3, V3_V4).build().also { instancia = it }
     }
   }
 }

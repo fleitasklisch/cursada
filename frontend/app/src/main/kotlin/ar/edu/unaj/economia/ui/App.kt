@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -39,7 +40,8 @@ private val SECCIONES = listOf("Mi carrera", "Asignaturas", "Calendario")
 /** destino: viene de un widget o notificación ("asignaturas", "nuevo-recordatorio", …). */
 @Composable
 fun App(destino: String?, onDestinoUsado: () -> Unit, onAgregarWidgets: (List<Int>) -> Unit) {
-  val repo = Repo.get(LocalContext.current)
+  val ctx = LocalContext.current
+  val repo = Repo.get(ctx)
   val scope = rememberCoroutineScope()
   val perfil by repo.perfil.collectAsStateWithLifecycle(Perfil(nombre = "·"))
   val resumen by repo.resumen.collectAsStateWithLifecycle(Resumen(Perfil(), 0, repo.plan.materias.size, 0, 0, null))
@@ -54,6 +56,16 @@ fun App(destino: String?, onDestinoUsado: () -> Unit, onAgregarWidgets: (List<In
   var estadisticas by rememberSaveable { mutableStateOf(false) }
   var editarMeta by remember { mutableStateOf(false) }
   BackHandler(estadisticas) { estadisticas = false }
+  var porFestejar by rememberSaveable { mutableStateOf<String?>(null) }
+  var festejo by remember { mutableStateOf<Festejo?>(null) }
+  // Espera a que la base refleje la materia aprobada y elige el nivel del festejo.
+  LaunchedEffect(materias, porFestejar) {
+    val cod = porFestejar ?: return@LaunchedEffect
+    val m = materias.firstOrNull { it.materia.codigo == cod } ?: return@LaunchedEffect
+    if (m.cursada?.estado != Estado.APROBADA) return@LaunchedEffect
+    festejo = Festejo(nivelDeFestejo(repo.plan, materias, cod), m.materia.nombre, m.cursada?.notaFinal?.nota())
+    porFestejar = null
+  }
   var dialogo by remember { mutableStateOf<Dialogo?>(null) }
   val horarios by repo.horarios.collectAsStateWithLifecycle(emptyList())
   val toggle = { r: Recordatorio -> scope.launch { repo.marcarHecho(r.id, !r.hecho) }; Unit }
@@ -63,12 +75,17 @@ fun App(destino: String?, onDestinoUsado: () -> Unit, onAgregarWidgets: (List<In
       "asignaturas" -> seccion = 1
       "recordatorios", "calendario" -> seccion = 2
       "nuevo-recordatorio" -> { seccion = 2; dialogo = Dialogo(tipo = TipoItem.RECORDATORIO) }
+      // Solo en builds de depuración: adb shell am start … --es destino festejo-carrera
+      "festejo-materia", "festejo-intermedio", "festejo-carrera" -> if (esDebug(ctx)) festejo = Festejo(
+        Nivel.valueOf(destino.substringAfter('-').uppercase()), "Macroeconomía I", "9",
+      )
     }
     if (destino != null) onDestinoUsado()
   }
 
   val p = perfil
   val nombre = p?.nombre.orEmpty()
+  Box(Modifier.fillMaxSize()) {
   Column(
     Modifier.fillMaxSize().background(P.gray100).statusBarsPadding().verticalScroll(rememberScrollState())
       .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 32.dp),
@@ -78,7 +95,7 @@ fun App(destino: String?, onDestinoUsado: () -> Unit, onAgregarWidgets: (List<In
     if (estadisticas) {
       Txt("‹ Mi carrera", 13.sp, SemiBold, P.unaj700, Modifier.clickable { estadisticas = false })
       Saludo("Tu carrera en números", "${repo.plan.carrera} · Plan 2020")
-      Estadisticas(repo.plan, resumen, materias) { editarMeta = true }
+      Estadisticas(repo.plan, resumen, materias, { editarMeta = true }) { nuevo -> scope.launch { repo.guardarPerfil(nuevo) } }
     } else {
     when (seccion) {
       0 -> Saludo(if (nombre.isBlank() || nombre == "·") "Hola" else "Hola, ${nombre.substringBefore(' ')}", "Así va tu carrera este cuatrimestre")
@@ -97,6 +114,11 @@ fun App(destino: String?, onDestinoUsado: () -> Unit, onAgregarWidgets: (List<In
     }
   }
 
+  festejo?.let { f ->
+    CapaFestejo(f, nombre, resumen.promedio?.nota(), repo.plan.tituloIntermedio.nombre) { festejo = null }
+  }
+  }
+
   /* ---------- Diálogos ---------- */
   if (p == null) PerfilDialog(Perfil(), { scope.launch { repo.guardarPerfil(it) } }) {}
   if (editarMeta && p != null) MetaDialog(p.promedioObjetivo, repo.plan.notaAprobacion, {
@@ -104,7 +126,7 @@ fun App(destino: String?, onDestinoUsado: () -> Unit, onAgregarWidgets: (List<In
   }) { editarMeta = false }
   if (ajustes && p != null) AjustesSheet(p, { if (it != p) scope.launch { repo.guardarPerfil(it) } }, onAgregarWidgets) { ajustes = false }
 
-  materiaAbierta?.let { cod -> materias.firstOrNull { it.materia.codigo == cod }?.let { MateriaSheet(repo, it) { materiaAbierta = null } } }
+  materiaAbierta?.let { cod -> materias.firstOrNull { it.materia.codigo == cod }?.let { MateriaSheet(repo, it, { cod -> porFestejar = cod }) { materiaAbierta = null } } }
 
   dialogo?.let { d ->
     ItemDialog(materias, d.evento, d.rec, d.dia, d.tipo, { c ->
@@ -120,3 +142,16 @@ fun App(destino: String?, onDestinoUsado: () -> Unit, onAgregarWidgets: (List<In
 }
 
 private data class Dialogo(val evento: Evento? = null, val rec: Recordatorio? = null, val dia: LocalDate = LocalDate.now(), val tipo: TipoItem = TipoItem.PARCIAL)
+
+private fun esDebug(ctx: android.content.Context) = ctx.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
+
+/** Materia común, título intermedio recién completado o carrera terminada. */
+private fun nivelDeFestejo(plan: ar.edu.unaj.economia.data.plan.PlanEstudios, materias: List<ar.edu.unaj.economia.data.MateriaVista>, cod: String): Nivel {
+  val obligatorias = materias.filter { v -> plan.materias.any { it.codigo == v.materia.codigo } }
+  val cuentaParaElPlan = plan.materias.any { it.codigo == cod } || plan.optativas.any { it.codigo == cod }
+  if (cuentaParaElPlan && obligatorias.all { it.estado == Estado.APROBADA }) return Nivel.CARRERA
+  val hasta = plan.tituloIntermedio.hasta.toIntOrNull() ?: return Nivel.MATERIA
+  val delIntermedio = obligatorias.filter { (it.materia.codigo.toIntOrNull() ?: Int.MAX_VALUE) <= hasta }
+  val esDelIntermedio = (cod.toIntOrNull() ?: Int.MAX_VALUE) <= hasta
+  return if (esDelIntermedio && delIntermedio.all { it.estado == Estado.APROBADA }) Nivel.INTERMEDIO else Nivel.MATERIA
+}

@@ -1,5 +1,19 @@
 package ar.edu.unaj.economia.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.res.painterResource
+import ar.edu.unaj.economia.R
+import ar.edu.unaj.economia.data.db.Perfil
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -57,7 +71,7 @@ private val C_PENDIENTE = P.gray200
 
 /** Pantalla que se abre al tocar la tarjeta azul de «Mi carrera». */
 @Composable
-fun Estadisticas(plan: PlanEstudios, resumen: Resumen, materias: List<MateriaVista>, onMeta: () -> Unit) {
+fun Estadisticas(plan: PlanEstudios, resumen: Resumen, materias: List<MateriaVista>, onMeta: () -> Unit, onPerfil: (Perfil) -> Unit) {
   val obligatorias = materias.filter { v -> plan.materias.any { it.codigo == v.materia.codigo } }
   val faltan = (resumen.total - resumen.aprobadas).coerceAtLeast(0)
 
@@ -82,7 +96,18 @@ fun Estadisticas(plan: PlanEstudios, resumen: Resumen, materias: List<MateriaVis
   )
 
   PlanPorAnio(plan, obligatorias, materias)
-  TituloIntermedio(plan, obligatorias)
+  val perfil = resumen.perfil
+  plan.tituloIntermedio.hasta.toIntOrNull()?.let { hasta ->
+    val parte = obligatorias.filter { (it.materia.codigo.toIntOrNull() ?: Int.MAX_VALUE) <= hasta }
+    TarjetaTitulo(
+      "Título intermedio", plan.tituloIntermedio.nombre, "materias 1 a $hasta", parte.count { it.estado == Estado.APROBADA }, parte.size,
+      perfil.nombre, perfil.intermedioTramitado, oro = false,
+    ) { onPerfil(perfil.copy(intermedioTramitado = it)) }
+  }
+  TarjetaTitulo(
+    "Título de grado", plan.carrera.replace("Licenciatura", "Licenciado/a"), "todas las materias del plan",
+    obligatorias.count { it.estado == Estado.APROBADA }, obligatorias.size, perfil.nombre, perfil.tituloTramitado, oro = true,
+  ) { onPerfil(perfil.copy(tituloTramitado = it)) }
   TarjetaMeta(resumen, materias, plan, onMeta)
   EvolucionNotas(materias, resumen.perfil.promedioObjetivo)
   DistribucionNotas(materias, plan.notaAprobacion)
@@ -148,21 +173,86 @@ private fun PlanPorAnio(plan: PlanEstudios, obligatorias: List<MateriaVista>, to
     }
   }
 
-/* ---------- Título intermedio ---------- */
+/* ---------- Títulos: progreso → listo para tramitar → tramitado (con medalla) ---------- */
 
 @Composable
-private fun TituloIntermedio(plan: PlanEstudios, obligatorias: List<MateriaVista>) {
-  val hasta = plan.tituloIntermedio.hasta.toIntOrNull() ?: return
-  val parte = obligatorias.filter { (it.materia.codigo.toIntOrNull() ?: Int.MAX_VALUE) <= hasta }
-  val ok = parte.count { it.estado == Estado.APROBADA }
-  Grafico("Título intermedio", "${plan.tituloIntermedio.nombre}: materias 1 a $hasta") {
-    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.Bottom) {
-      Txt(if (ok == parte.size) "¡Lo tenés! Ya podés tramitarlo." else "Te faltan ${parte.size - ok}", 13.sp, SemiBold)
-      Txt("$ok de ${parte.size}", 13.sp, FontWeight.Bold, P.unaj800)
+private fun TarjetaTitulo(
+  etiqueta: String, titulo: String, alcance: String, ok: Int, total: Int,
+  nombre: String, tramitado: Boolean, oro: Boolean, onTramitado: (Boolean) -> Unit,
+) {
+  val completo = total > 0 && ok >= total
+  AnimatedContent(
+    completo && tramitado, label = etiqueta,
+    transitionSpec = { (fadeIn(tween(300)) + scaleIn(tween(350), initialScale = 0.92f)) togetherWith fadeOut(tween(150)) },
+  ) { obtenido ->
+    if (obtenido) TituloObtenido(etiqueta, titulo, total, nombre, oro) { onTramitado(false) }
+    else Grafico(etiqueta, "$titulo: $alcance") {
+      Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.Bottom) {
+        Txt(if (completo) "¡Lo tenés! Ya podés tramitarlo." else "Te faltan ${total - ok}", 13.sp, SemiBold)
+        Txt("$ok de $total", 13.sp, FontWeight.Bold, P.unaj800)
+      }
+      Espacio(h = 8)
+      BarraProgreso(if (total == 0) 0f else ok / total.toFloat(), C_APROBADA, alto = 8)
+      if (completo) {
+        Espacio(h = 14)
+        Button(
+          { onTramitado(true) }, Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+          colors = ButtonDefaults.buttonColors(containerColor = P.unaj800),
+        ) { Text("Ya lo tramité") }
+      }
     }
-    Espacio(h = 8)
-    BarraProgreso(if (parte.isEmpty()) 0f else ok / parte.size.toFloat(), C_APROBADA, alto = 8)
   }
+}
+
+/** La tarjeta «muta»: fondo oscuro, medalla con el isologo y el título a tu nombre. */
+@Composable
+private fun TituloObtenido(etiqueta: String, titulo: String, materias: Int, nombre: String, oro: Boolean, onDeshacer: () -> Unit) {
+  val fondo = if (oro) Brush.linearGradient(listOf(P.unaj900, P.unaj950, Color(0xFF3A2A0A)))
+  else Brush.linearGradient(listOf(P.unaj700, P.unaj900))
+  Column(
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(fondo).padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 6.dp),
+  ) {
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+      Medalla(oro)
+      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Txt(etiqueta.uppercase() + " · OBTENIDO", 10.sp, FontWeight.Bold, if (oro) P.amber300 else P.unaj200)
+        Txt(titulo, if (oro) 19.sp else 17.sp, FontWeight.Bold, P.white)
+        if (nombre.isNotBlank()) Txt(nombre, 13.sp, FontWeight.Medium, if (oro) P.amber200 else P.unaj100)
+        Txt("$materias materias aprobadas. ¡Lo lograste!", 12.sp, c = P.unaj200)
+      }
+    }
+    TextButton(onDeshacer, Modifier.align(Alignment.End)) { Txt("Aún no lo tramité", 11.sp, FontWeight.Medium, P.unaj300) }
+  }
+}
+
+/** Escarapela: tiras de cinta, borde festoneado, aro y el isologo al centro. Plateada-celeste o dorada. */
+@Composable
+private fun Medalla(oro: Boolean) = Box(Modifier.size(92.dp, 112.dp)) {
+  val festón = if (oro) P.amber500 else P.unaj300
+  val cuerpo = if (oro) P.amber400 else P.unaj200
+  val aro = if (oro) P.amber700 else P.unaj500
+  val cintaA = if (oro) P.unaj500 else P.unaj400
+  val cintaB = if (oro) P.unaj700 else P.unaj600
+  Canvas(Modifier.fillMaxSize()) {
+    val cx = size.width / 2; val cy = 44.dp.toPx(); val u = 1.dp.toPx()
+    fun cinta(signo: Float, c: Color) = drawPath(Path().apply {
+      moveTo(cx + signo * 4 * u, cy + 8 * u)
+      lineTo(cx + signo * 26 * u, cy + 62 * u)
+      lineTo(cx + signo * 15 * u, cy + 56 * u)
+      lineTo(cx + signo * 9 * u, cy + 67 * u)
+      lineTo(cx - signo * 10 * u, cy + 16 * u)
+      close()
+    }, c)
+    cinta(-1f, cintaA); cinta(1f, cintaB)
+    repeat(18) { i ->
+      val a = 2 * Math.PI * i / 18
+      drawCircle(festón, 7 * u, Offset(cx + (33 * u * kotlin.math.cos(a)).toFloat(), cy + (33 * u * kotlin.math.sin(a)).toFloat()))
+    }
+    drawCircle(cuerpo, 35 * u, Offset(cx, cy))
+    drawCircle(aro, 28 * u, Offset(cx, cy), style = Stroke(2.5f * u))
+    drawCircle(P.white, 25 * u, Offset(cx, cy))
+  }
+  Image(painterResource(R.drawable.isologo_cursada), null, Modifier.align(Alignment.TopCenter).padding(top = 32.dp).size(29.dp, 24.dp))
 }
 
 /* ---------- Meta: calculadora inversa ---------- */

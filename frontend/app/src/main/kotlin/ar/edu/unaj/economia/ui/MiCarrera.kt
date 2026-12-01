@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -124,6 +126,15 @@ fun MiCarrera(
 
   // Plan de estudios por año
   var anio by rememberSaveable { mutableIntStateOf(0) }
+  var anioElegido by rememberSaveable { mutableStateOf(false) }
+  // Al abrir, mostrar el primer año que todavía tiene materias sin aprobar.
+  LaunchedEffect(materias.isNotEmpty()) {
+    if (anioElegido || materias.isEmpty()) return@LaunchedEffect
+    anio = (1..plan.duracionAnios).firstOrNull { a ->
+      materias.any { it.materia.anio == a && plan.materias.contains(it.materia) && it.estado != Estado.APROBADA }
+    }?.minus(1) ?: 0
+    anioElegido = true
+  }
   Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
     TituloSeccion("Plan de estudios", "${plan.materias.size} materias")
     Pastillas(ANIOS, anio, { anio = it })
