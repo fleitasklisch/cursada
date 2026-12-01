@@ -1,0 +1,5 @@
+# Nunca subir la firma de los releases
+*.jks
+*.keystore
+*.jks.b64
+keystore.properties

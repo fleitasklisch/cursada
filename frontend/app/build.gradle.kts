@@ -5,21 +5,43 @@ plugins {
   alias(libs.plugins.ksp)
 }
 
+fun env(nombre: String): String? = providers.environmentVariable(nombre).orNull?.takeIf { it.isNotBlank() }
+
 android {
-  namespace = "ar.edu.unaj.economia"
+  namespace = "io.github.fleitasklisch.cursada"
   compileSdk { version = release(37) { minorApiLevel = 1 } }
   defaultConfig {
-    applicationId = "ar.edu.unaj.economia"
+    applicationId = "io.github.fleitasklisch.cursada"
     minSdk = 26
     targetSdk = 37
-    versionCode = 1
-    versionName = "1.0"
+    // En GitHub Actions llegan VERSION_CODE y VERSION_NAME; en local queda «1.0-dev».
+    versionCode = env("VERSION_CODE")?.toIntOrNull() ?: 1
+    versionName = env("VERSION_NAME") ?: "${providers.gradleProperty("cursada.version").get()}-dev"
+  }
+
+  // Firma de los releases: el keystore y sus claves llegan por variables de entorno (secretos de GitHub).
+  val keystore = env("KEYSTORE_PATH")
+  signingConfigs {
+    if (keystore != null) create("release") {
+      storeFile = file(keystore)
+      storePassword = env("KEYSTORE_PASSWORD")
+      keyAlias = env("KEY_ALIAS")
+      keyPassword = env("KEY_PASSWORD")
+    }
   }
 
   buildTypes {
+    debug {
+      // La versión de desarrollo convive con la publicada en el mismo teléfono.
+      applicationIdSuffix = ".dev"
+      manifestPlaceholders["appLabel"] = "Cursada dev"
+    }
     release {
-      isMinifyEnabled = false
+      isMinifyEnabled = true
+      isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+      manifestPlaceholders["appLabel"] = "@string/app_name"
+      if (keystore != null) signingConfig = signingConfigs.getByName("release")
     }
   }
   compileOptions {

@@ -4,7 +4,8 @@ App para Android que te ayuda a organizar la Licenciatura en Economía de la Uni
 
 > **App no oficial.** La armó un alumno para organizarse mejor con la cursada. No la hizo ni la respalda nadie de la UNAJ. Para fechas, inscripciones y trámites, chequeá siempre la info oficial de la universidad.
 
-- **100 % offline:** no tiene cuenta, servidor ni conexión a internet.
+- **Funciona sin internet:** no tiene cuenta ni servidor. La única conexión es para consultar si hay una versión nueva en los releases de GitHub, y se puede apagar.
+- **Descarga:** el APK de cada versión está en [Releases](https://github.com/fleitasklisch/cursada-economia/releases).
 - **Tus datos quedan en tu teléfono** (SQLite interno). Solo salen si vos exportás un backup.
 
 ---
@@ -18,10 +19,11 @@ App para Android que te ayuda a organizar la Licenciatura en Economía de la Uni
 5. [Estructura del repositorio](#estructura-del-repositorio)
 6. [Stack técnico](#stack-técnico)
 7. [Compilar e instalar](#compilar-e-instalar)
-8. [El plan de estudios (backend)](#el-plan-de-estudios-backend)
-9. [Base de datos](#base-de-datos)
-10. [Cómo funcionan algunas cosas por dentro](#cómo-funcionan-algunas-cosas-por-dentro)
-11. [Problemas conocidos y consejos](#problemas-conocidos-y-consejos)
+8. [Releases y actualizaciones](#releases-y-actualizaciones)
+9. [El plan de estudios (backend)](#el-plan-de-estudios-backend)
+10. [Base de datos](#base-de-datos)
+11. [Cómo funcionan algunas cosas por dentro](#cómo-funcionan-algunas-cosas-por-dentro)
+12. [Problemas conocidos y consejos](#problemas-conocidos-y-consejos)
 
 ---
 
@@ -55,7 +57,7 @@ Cuando marcás una materia como **Aprobada** y cerrás su ficha, la app festeja 
 
 Para verlos sin aprobar nada, solo en builds de depuración:
 ```bash
-adb shell am start -n ar.edu.unaj.economia/.MainActivity --es destino festejo-materia   # o festejo-intermedio / festejo-carrera
+adb shell am start -n io.github.fleitasklisch.cursada.dev/io.github.fleitasklisch.cursada.MainActivity --es destino festejo-materia   # o festejo-intermedio / festejo-carrera
 ```
 
 ### Estadísticas
@@ -160,13 +162,14 @@ Están hechos con Jetpack Glance. Se agregan desde **Ajustes › Widgets** o con
 | `RECEIVE_BOOT_COMPLETED` | Reprogramar las alarmas al reiniciar el teléfono. |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Pedir que el sistema no frene la app. |
 | `VIBRATE` | Vibración de los festejos. |
+| `INTERNET` | Solo para consultar los releases de GitHub (versiones nuevas). |
 
 ---
 
 ## Datos, privacidad y backup
 
 - **Dónde se guardan:** todos los datos personales están en una base SQLite interna de la app (`unaj.db`): perfil, estados de materias, notas, horarios, asistencia, fechas y recordatorios. Ninguna otra app tiene acceso.
-- **Conexión:** la app no tiene permiso de internet ni envía nada a ningún lado.
+- **Conexión:** lo único que sale del teléfono es un pedido a la API pública de GitHub para ver el último release. No se envía ningún dato tuyo, y el aviso automático se apaga en Ajustes › Actualizaciones.
 - **Qué pasa si la desinstalás:** se borran los datos. Hacé un backup antes.
 
 ### Backup (Ajustes › Backup)
@@ -198,7 +201,7 @@ unaj-app/
         ├── build.gradle.kts
         └── src/main/
             ├── AndroidManifest.xml
-            ├── kotlin/ar/edu/unaj/economia/
+            ├── kotlin/io/github/fleitasklisch/cursada/
             │   ├── MainActivity.kt       # UnajApp (Application) + Activity, splash, pin de widgets
             │   ├── data/
             │   │   ├── plan/Plan.kt      # Modelo y carga del JSON del plan
@@ -244,8 +247,8 @@ unaj-app/
 | Diseño | Archivo de FigCraft (colores, componentes, logos y widgets) |
 | Tipografía | Geist (fuente variable) |
 
-- **Paquete:** `ar.edu.unaj.economia`.
-- **Versión:** 1.0 (`versionCode` 1).
+- **Paquete:** `io.github.fleitasklisch.cursada`. La versión de desarrollo usa `io.github.fleitasklisch.cursada.dev` y se llama «Cursada dev», así que puede convivir en el mismo teléfono con la publicada.
+- **Versión:** la base está en `frontend/gradle.properties` (`cursada.version=1.0`). En local compila como `1.0-dev`; GitHub Actions publica `1.0.<número de build>`.
 
 ---
 
@@ -283,8 +286,10 @@ export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
 ```bash
 cd frontend
 ./gradlew assembleDebug
-# APK: app/build/outputs/apk/debug/app-debug.apk
+# APK: app/build/outputs/apk/debug/app-debug.apk  (Cursada dev)
 ```
+
+El build de release (`assembleRelease`) usa R8 para achicar el APK y necesita las variables de firma de [Releases y actualizaciones](#releases-y-actualizaciones). Sin ellas, sale sin firmar.
 
 ### Instalar en el teléfono (depuración inalámbrica)
 
@@ -302,6 +307,50 @@ cd frontend
    Si `adb devices` lista el mismo teléfono dos veces, usá `adb -s <IP>:<PUERTO> …`.
 
 Instalar encima de una versión anterior (`-r`) **conserva los datos**: Room aplica las migraciones.
+
+---
+
+## Releases y actualizaciones
+
+### Ramas
+- **`dev`:** donde se trabaja. Hacer push a `dev` no dispara nada.
+- **`main`:** cada push (o merge de `dev`) dispara la Action [`release.yml`](.github/workflows/release.yml). La Action:
+  1. compila el APK de release firmado y con R8;
+  2. le pone la versión `v<cursada.version>.<número de build>` (por ejemplo `v1.0.3`);
+  3. crea el release en GitHub con el APK `cursada-v1.0.3.apk` y notas generadas a partir de los commits.
+
+También se puede lanzar a mano desde la pestaña **Actions › Release APK › Run workflow**.
+
+Para publicar:
+```bash
+git checkout main && git merge dev && git push && git checkout dev
+```
+
+Para pasar de `1.0.x` a `1.1.x`, cambiá `cursada.version` en `frontend/gradle.properties`.
+
+### Firma
+Todas las versiones tienen que firmarse **con la misma clave**. Si no, Android no deja actualizar encima y hay que desinstalar, perdiendo los datos.
+
+- La clave **no está en el repositorio** (`.gitignore` excluye `*.jks`). GitHub Actions la recibe desde estos secretos (Settings › Secrets and variables › Actions):
+
+| Secreto | Contenido |
+|---|---|
+| `KEYSTORE_BASE64` | El archivo `.jks` en base64 (`base64 -w0 cursada-release.jks`) |
+| `KEYSTORE_PASSWORD` | Contraseña del keystore |
+| `KEY_ALIAS` | Alias de la clave (`cursada`) |
+| `KEY_PASSWORD` | Contraseña de la clave |
+
+- Para firmar en local, exportá `KEYSTORE_PATH` (ruta al `.jks`) y los otros tres valores, y corré `./gradlew assembleRelease`.
+- **Guardá una copia del `.jks` y sus contraseñas** fuera de la compu (un gestor de contraseñas, por ejemplo). Si se pierde, no se pueden publicar más actualizaciones.
+
+### Actualizaciones dentro de la app
+- **Aviso automático:** una vez por día, solo con conexión, la app consulta `api.github.com/repos/fleitasklisch/cursada-economia/releases/latest`. Si hay una versión mayor que la instalada, muestra una notificación (una sola vez por versión).
+- **Ajustes › Actualizaciones:**
+  - muestra la versión instalada;
+  - tiene un switch para el aviso automático;
+  - tiene el botón **«Buscar actualizaciones»**. Si hay una versión nueva, muestra las novedades y **«Descargar e instalar»**, que baja el APK con el navegador. Al abrirlo, Android pide permiso para instalar y actualiza encima, conservando los datos.
+- **Versión de desarrollo:** no recibe avisos.
+- **Alternativa:** [Obtainium](https://github.com/ImranR98/Obtainium) también funciona con la URL del repositorio, sin hacer nada extra.
 
 ---
 
