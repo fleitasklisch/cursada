@@ -327,7 +327,7 @@ Instalar encima de una versión anterior (`-r`) **conserva los datos**: Room apl
 - **`main`:** cada push (o merge de `dev`) dispara la Action [`release.yml`](.github/workflows/release.yml). La Action:
   1. compila el APK de release firmado y con R8;
   2. le pone la versión `v<cursada.version>.<número de build>` (por ejemplo `v1.0.3`);
-  3. crea el release en GitHub con el APK `cursada-v1.0.3.apk` y notas generadas a partir de los commits.
+  3. crea el release en GitHub con el APK `cursada-v1.0.3.apk` y notas en español: las viñetas («- …») de la descripción de cada commit desde el release anterior (si ninguno tiene viñetas, los títulos). Para que un cambio aparezca en las notas, escribilo como viñeta en el commit.
 
 También se puede lanzar a mano desde la pestaña **Actions › Release APK › Run workflow**.
 

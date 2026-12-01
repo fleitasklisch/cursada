@@ -22,6 +22,8 @@ jobs:
         working-directory: frontend
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # historial y tags completos, para armar las notas desde el último release
 
       - uses: actions/setup-java@v4
         with:
@@ -66,6 +68,24 @@ jobs:
           ./gradlew --no-daemon assembleRelease
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/cursada-v$VERSION_NAME.apk"
 
+      - name: Notas del release
+        run: |
+          # Desde el último tag: las viñetas («- …») de la descripción de cada commit.
+          # Si ningún commit tiene viñetas, se usan los títulos.
+          PREV=$(git describe --tags --abbrev=0 2>/dev/null || true)
+          RANGO=${PREV:+$PREV..}HEAD
+          VINETAS=$(git log "$RANGO" --no-merges --reverse --format=%b | grep -E '^\s*[-*] ' | sed -E 's/^\s*[*] /- /' || true)
+          [ -n "$VINETAS" ] || VINETAS=$(git log "$RANGO" --no-merges --reverse --format='- %s')
+          {
+            echo "## Novedades"
+            echo
+            echo "$VINETAS"
+            echo
+            echo "---"
+            echo "Para instalarla, descargá el APK de abajo (Assets). Si ya tenés Cursada, se actualiza sin perder tus datos."
+          } > "$RUNNER_TEMP/notas.md"
+          cat "$RUNNER_TEMP/notas.md"
+
       - name: Publicar release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -75,4 +95,4 @@ jobs:
           gh release create "v$VERSION_NAME" "$RUNNER_TEMP/cursada-v$VERSION_NAME.apk" \
             --target "$GITHUB_SHA" \
             --title "Cursada v$VERSION_NAME" \
-            --generate-notes
+            --notes-file "$RUNNER_TEMP/notas.md"
