@@ -15,7 +15,7 @@ La TUCE y la Licenciatura en Administración se pueden **acoplar**: comparten ma
 > **App no oficial.** La armó un alumno para organizarse mejor con la cursada. No la hizo ni la respalda ninguna universidad. Para fechas, inscripciones y trámites, chequeá siempre la info oficial de la universidad.
 
 - **Funciona sin internet:** no tiene cuenta ni servidor. La única conexión es para consultar si hay una versión nueva en los releases de GitHub, y se puede apagar.
-- **Descarga:** [cursada.apk](https://github.com/fleitasklisch/cursada-economia/releases/latest/download/cursada.apk) baja directo la última versión. El APK de cada versión está en [Releases](https://github.com/fleitasklisch/cursada-economia/releases).
+- **Descarga:** [cursada.apk](https://github.com/fleitasklisch/cursada/releases/latest/download/cursada.apk) baja directo la última versión. El APK de cada versión está en [Releases](https://github.com/fleitasklisch/cursada/releases).
 - **Tus datos quedan en tu teléfono** (SQLite interno). Solo salen si vos exportás un backup.
 
 ---
@@ -396,7 +396,7 @@ Todas las versiones tienen que firmarse **con la misma clave**. Si no, Android n
 - **Guardá una copia del `.jks` y sus contraseñas** fuera de la compu (un gestor de contraseñas, por ejemplo). Si se pierde, no se pueden publicar más actualizaciones.
 
 ### Actualizaciones dentro de la app
-- **Aviso automático:** una vez por día, solo con conexión, la app consulta `api.github.com/repos/fleitasklisch/cursada-economia/releases/latest`. Si hay una versión mayor que la instalada, muestra una notificación (una sola vez por versión).
+- **Aviso automático:** una vez por día, solo con conexión, la app consulta `api.github.com/repos/fleitasklisch/cursada/releases/latest`. Si hay una versión mayor que la instalada, muestra una notificación (una sola vez por versión).
 - **Ajustes › Actualizaciones:**
   - muestra la versión instalada;
   - tiene un switch para el aviso automático;

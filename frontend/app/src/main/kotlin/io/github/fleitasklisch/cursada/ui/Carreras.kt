@@ -300,7 +300,7 @@ private fun PasoUniversidad(lista: List<Universidad>, elegida: String?, onElegir
   Txt(
     "¿No está la tuya? Pedinos que la sumemos", 12.sp, SemiBold, P.marca700,
     Modifier.clip(RoundedCornerShape(6.dp)).clickable {
-      ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/fleitasklisch/cursada-economia/issues/new")))
+      ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/fleitasklisch/cursada/issues/new")))
     }.padding(vertical = 4.dp),
   )
 }

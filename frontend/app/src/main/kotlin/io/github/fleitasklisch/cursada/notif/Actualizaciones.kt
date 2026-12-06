@@ -30,7 +30,7 @@ import java.util.concurrent.TimeUnit
  * Lo único que sale del teléfono es un pedido a la API pública de GitHub: ningún dato personal.
  */
 object Actualizaciones {
-  const val REPO = "fleitasklisch/cursada-economia"
+  const val REPO = "fleitasklisch/cursada"
   private const val PREFS = "actualizaciones"
   private const val TRABAJO = "buscar-actualizaciones"
 
