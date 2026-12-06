@@ -10,7 +10,6 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -53,13 +52,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.fleitasklisch.cursada.R
 import io.github.fleitasklisch.cursada.ui.theme.Base
 import io.github.fleitasklisch.cursada.ui.theme.Paleta as P
 import kotlinx.coroutines.launch
@@ -71,7 +68,8 @@ import kotlin.random.Random
 /** Tres niveles de festejo: cada uno más estruendoso que el anterior. */
 enum class Nivel { MATERIA, INTERMEDIO, CARRERA }
 
-data class Festejo(val nivel: Nivel, val materia: String, val nota: String? = null, val id: Long = System.nanoTime())
+/** [titulo]: el título recién completado («Analista Económico/a», «Técnico/a Universitario/a…»), en los festejos grandes. */
+data class Festejo(val nivel: Nivel, val materia: String, val nota: String? = null, val titulo: String = "", val id: Long = System.nanoTime())
 
 /* ---------- Confeti con las formas del logo: cuadradito, punto, anillo «C» y tira ---------- */
 
@@ -81,8 +79,8 @@ private const val ANILLO = 2
 private const val TIRA = 3
 
 private val NEGRO = Color(0xFF14181F)
-private val COLORES = listOf(P.unaj400, P.unaj400, P.unaj300, P.unaj800, NEGRO, P.unaj200, P.green500, P.amber400)
-private val COLORES_ORO = COLORES + listOf(P.amber400, P.amber500, P.amber300, P.white)
+private val COLORES get() = listOf(P.marca400, P.marca400, P.marca300, P.marca800, NEGRO, P.marca200, P.green500, P.amber400)
+private val COLORES_ORO get() = COLORES + listOf(P.amber400, P.amber500, P.amber300, P.white)
 
 private class Particula(
   var x: Float, var y: Float, var vx: Float, var vy: Float,
@@ -172,7 +170,7 @@ private class Motor(private val dp: Float, private val oro: Boolean) {
 
 /** Capa de festejo sobre toda la app. Llama a [onFin] cuando termina o cuando el usuario la cierra. */
 @Composable
-fun CapaFestejo(f: Festejo, nombre: String, promedio: String?, tituloIntermedio: String, onFin: () -> Unit) {
+fun CapaFestejo(f: Festejo, nombre: String, promedio: String?, carrera: String, sigla: String, onFin: () -> Unit) {
   val ctx = LocalContext.current
   val dp = LocalDensity.current.density
   val motor = remember(f.id) { Motor(dp, f.nivel == Nivel.CARRERA) }
@@ -233,22 +231,22 @@ fun CapaFestejo(f: Festejo, nombre: String, promedio: String?, tituloIntermedio:
       Nivel.MATERIA -> Row(
         Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 12.dp, start = 20.dp, end = 20.dp)
           .graphicsLayer { alpha = aparicion.value.coerceIn(0f, 1f); translationY = (1 - aparicion.value) * -40 * dp }
-          .clip(RoundedCornerShape(16.dp)).background(P.unaj900).padding(horizontal = 16.dp, vertical = 12.dp),
+          .clip(RoundedCornerShape(16.dp)).background(P.marca900).padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
       ) {
         Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(P.white), Alignment.Center) {
-          Image(painterResource(R.drawable.isologo_cursada), null, Modifier.size(24.dp, 20.dp))
+          Isologo(Modifier.size(24.dp, 20.dp))
         }
         Column {
           Txt("¡Aprobaste!", 15.sp, FontWeight.Bold, P.white)
-          Txt(listOfNotNull(f.materia, f.nota?.let { "Nota $it" }).joinToString(" · "), 12.sp, c = P.unaj200, maxLines = 2)
+          Txt(listOfNotNull(f.materia, f.nota?.let { "Nota $it" }).joinToString(" · "), 12.sp, c = P.marca200, maxLines = 2)
         }
       }
       else -> {
         val carrera = f.nivel == Nivel.CARRERA
         Box(
           Modifier.fillMaxSize().graphicsLayer { alpha = aparicion.value.coerceIn(0f, 1f) }
-            .background(P.unaj950.copy(alpha = if (carrera) 0.78f else 0.62f))
+            .background(P.marca950.copy(alpha = if (carrera) 0.78f else 0.62f))
             .clickable(remember { MutableInteractionSource() }, null, onClick = onFin),
         )
         Column(
@@ -257,22 +255,22 @@ fun CapaFestejo(f: Festejo, nombre: String, promedio: String?, tituloIntermedio:
             .clip(RoundedCornerShape(28.dp)).background(P.white).padding(24.dp),
           horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-          Image(painterResource(R.drawable.isologo_cursada), null, Modifier.size(if (carrera) 74.dp else 60.dp, if (carrera) 61.dp else 49.dp))
+          Isologo(Modifier.size(if (carrera) 74.dp else 60.dp, if (carrera) 61.dp else 49.dp))
           Espacio(h = 4)
-          Txt(if (carrera) "TERMINASTE LA CARRERA" else "TÍTULO INTERMEDIO", 11.sp, FontWeight.Bold, P.unaj500)
+          Txt(if (carrera) "TERMINASTE LA CARRERA" else "TÍTULO INTERMEDIO", 11.sp, FontWeight.Bold, P.marca500)
           Text(
-            if (carrera) "¡Te recibiste${nombre.substringBefore(' ').takeIf { it.isNotBlank() }?.let { ", $it" } ?: ""}!" else "¡Ya sos ${tituloIntermedio}!",
-            style = Base.copy(fontSize = if (carrera) 30.sp else 24.sp, fontWeight = FontWeight.Bold, color = P.unaj900, textAlign = TextAlign.Center, lineHeight = if (carrera) 34.sp else 28.sp),
+            if (carrera) "¡Te recibiste${nombre.substringBefore(' ').takeIf { it.isNotBlank() }?.let { ", $it" } ?: ""}!" else "¡Ya sos ${f.titulo}!",
+            style = Base.copy(fontSize = if (carrera) 30.sp else 24.sp, fontWeight = FontWeight.Bold, color = P.marca900, textAlign = TextAlign.Center, lineHeight = if (carrera) 34.sp else 28.sp),
           )
           Text(
-            if (carrera) "Aprobaste todas las materias de la Licenciatura en Economía" + (promedio?.let { " con un promedio de $it" } ?: "") + ". Ahora queda el trámite del título en la UNAJ."
-            else "Con ${f.materia} completaste las materias del título intermedio. Podés tramitarlo en la UNAJ.",
+            if (carrera) "Aprobaste todas las materias de la $carrera" + (promedio?.let { " con un promedio de $it" } ?: "") + ". Ahora queda el trámite del título en la $sigla."
+            else "Con ${f.materia} completaste las materias del título intermedio. Podés tramitarlo en la $sigla.",
             style = Base.copy(fontSize = 14.sp, color = P.gray600, textAlign = TextAlign.Center, lineHeight = 20.sp),
           )
           Espacio(h = 6)
           Button(
             onFin, Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = P.unaj800),
+            colors = ButtonDefaults.buttonColors(containerColor = P.marca800),
           ) { Text(if (carrera) "¡A festejar!" else "¡Vamos!") }
         }
       }

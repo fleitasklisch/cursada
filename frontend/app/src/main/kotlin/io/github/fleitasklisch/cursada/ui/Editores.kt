@@ -208,7 +208,7 @@ fun MateriaSheet(repo: Repo, m: MateriaVista, onAprobada: (String) -> Unit = {},
         Row(
           Modifier.clip(RoundedCornerShape(8.dp)).clickable { seccion = null }.padding(vertical = 4.dp),
           verticalAlignment = Alignment.CenterVertically,
-        ) { Txt("‹  ${m.materia.nombre}", 13.sp, FontWeight.SemiBold, P.unaj700, maxLines = 1) }
+        ) { Txt("‹  ${m.materia.nombre}", 13.sp, FontWeight.SemiBold, P.marca700, maxLines = 1) }
         when (abierta) {
           Seccion.PARCIALES -> EditorEvaluaciones(repo, m, estado)
           Seccion.HORARIOS -> EditorHorarios(repo, m)
@@ -218,9 +218,13 @@ fun MateriaSheet(repo: Repo, m: MateriaVista, onAprobada: (String) -> Unit = {},
         return@Column
       }
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        NumeroMateria(m.materia.codigo)
-        Txt(m.materia.anio.takeIf { it > 0 }?.let { "$it.º año" } ?: (m.materia.orientacion?.let { "Optativa · $it" } ?: "Extracurricular"), 12.sp, c = P.gray600)
+        repo.plan.numero(m.materia)?.let { NumeroMateria(it) }
+        Txt(
+          if (m.enPlan) ubicacion(repo.plan, m.materia) else "De ${repo.otroPlan?.corto ?: "la otra carrera"}" + (repo.otroPlan?.let { " · " + ubicacion(it, m.materia) } ?: ""),
+          12.sp, c = P.gray600,
+        )
       }
+      m.bloqueo?.let { Txt(it, 12.sp, FontWeight.SemiBold, P.red700) }
       Txt(m.materia.nombre, 20.sp, FontWeight.Bold)
       val corr = repo.plan.correlativasDe(m.materia)
       if (corr.isNotEmpty()) {
@@ -380,7 +384,7 @@ private fun EditorAsistencia(repo: Repo, m: MateriaVista, onCursada: ((Cursada) 
         Lista {
           a.futuras.forEach { (fecha, estado) ->
             val sinClase = estado == EstadoAsistencia.SIN_CLASE
-            FilaClase(fecha, if (sinClase) "Sin clase" else "Pendiente", if (sinClase) P.gray200 else P.unaj100, if (sinClase) P.gray600 else P.unaj800) {
+            FilaClase(fecha, if (sinClase) "Sin clase" else "Pendiente", if (sinClase) P.gray200 else P.marca100, if (sinClase) P.gray600 else P.marca800) {
               scope.launch {
                 if (sinClase) repo.quitarAsistencia(cod, fecha.toEpochDay())
                 else repo.marcarAsistencia(Asistencia(cod, fecha.toEpochDay(), EstadoAsistencia.SIN_CLASE))
@@ -444,9 +448,9 @@ private fun EditorRegularidad(regla: ReglaRegularidad, desde: Long?, desaprobado
 
 @Composable
 private fun BotonContador(t: String, habilitado: Boolean, onClick: () -> Unit) = Box(
-  Modifier.size(32.dp).clip(CircleShape).background(if (habilitado) P.unaj100 else P.gray100).clickable(enabled = habilitado, onClick = onClick),
+  Modifier.size(32.dp).clip(CircleShape).background(if (habilitado) P.marca100 else P.gray100).clickable(enabled = habilitado, onClick = onClick),
   Alignment.Center,
-) { Txt(t, 16.sp, FontWeight.Bold, if (habilitado) P.unaj800 else P.gray400) }
+) { Txt(t, 16.sp, FontWeight.Bold, if (habilitado) P.marca800 else P.gray400) }
 
 /** Parciales, entregas y finales de esta materia, con cuenta regresiva. */
 @Composable
@@ -459,7 +463,7 @@ private fun EditorEvaluaciones(repo: Repo, m: MateriaVista, estado: Estado) {
   var editando by remember { mutableStateOf<Evento?>(null) }
   Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.Bottom) {
     Txt(if (estado == Estado.REGULAR) "Fechas de final" else "Parciales, entregas y finales", 13.sp, FontWeight.SemiBold)
-    Txt("+ Agregar", 12.sp, FontWeight.SemiBold, P.unaj700, Modifier.clickable { editando = null; abierto = true })
+    Txt("+ Agregar", 12.sp, FontWeight.SemiBold, P.marca700, Modifier.clickable { editando = null; abierto = true })
   }
   if (proximas.isEmpty()) Txt("Cargá las fechas y te avisamos 3 días, 1 día y 1 hora antes.", 11.sp, c = P.gray600)
   else Lista {
@@ -608,7 +612,7 @@ private fun EditorNotas(repo: Repo, m: MateriaVista) {
 
 @Composable
 private fun BotonQuitar(onClick: () -> Unit) =
-  Txt("Quitar", 12.sp, FontWeight.SemiBold, P.unaj700, Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(start = 12.dp, top = 6.dp, bottom = 6.dp))
+  Txt("Quitar", 12.sp, FontWeight.SemiBold, P.marca700, Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(start = 12.dp, top = 6.dp, bottom = 6.dp))
 
 /* ---------------- Notas: escala de 1 a 10 ---------------- */
 

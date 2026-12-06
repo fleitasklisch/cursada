@@ -7,12 +7,15 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.fleitasklisch.cursada.data.Apariencia
+import io.github.fleitasklisch.cursada.data.Preferencias
 import io.github.fleitasklisch.cursada.notif.Actualizaciones
 import io.github.fleitasklisch.cursada.notif.MantenimientoWorker
 import io.github.fleitasklisch.cursada.notif.Notificaciones
@@ -23,6 +26,8 @@ import io.github.fleitasklisch.cursada.widget.PinWidgets
 class UnajApp : Application() {
   override fun onCreate() {
     super.onCreate()
+    // Antes de dibujar nada (app, widgets o notificaciones): los colores del tema elegido.
+    Apariencia.aplicar(this, Preferencias.leer(this))
     Notificaciones.crearCanales(this)
     MantenimientoWorker.programarPeriodico(this)
     MantenimientoWorker.ahora(this)
@@ -36,7 +41,11 @@ class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     installSplashScreen()
     super.onCreate(savedInstanceState)
-    enableEdgeToEdge()
+    // La app es siempre clara: íconos oscuros en las barras aunque el teléfono esté en modo oscuro.
+    enableEdgeToEdge(
+      SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+      SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+    )
     destino = intent.getStringExtra("destino")
     if (Build.VERSION.SDK_INT >= 33) {
       registerForActivityResult(ActivityResultContracts.RequestPermission()) {}.launch(Manifest.permission.POST_NOTIFICATIONS)

@@ -247,7 +247,7 @@ private fun abrirApp(context: Context): PendingIntent =
   PendingIntent.getActivity(context, 1, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
 
 private val Filtro.caja get() = when (this) {
-  Filtro.PARCIAL -> R.drawable.caja_unaj
+  Filtro.PARCIAL -> if (io.github.fleitasklisch.cursada.ui.theme.Paleta.bordo) R.drawable.caja_bordo else R.drawable.caja_unaj
   Filtro.ENTREGA -> R.drawable.caja_violet
   Filtro.FINAL -> R.drawable.caja_amber
   Filtro.TRAMITE -> R.drawable.caja_gray

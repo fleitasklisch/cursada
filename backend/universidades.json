@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "temaPorDefecto": {
+    "nombre": "Azul Cursada",
+    "escala": {
+      "50": "#F0F8FD",
+      "100": "#E4F2FB",
+      "200": "#C3E2F5",
+      "300": "#8FCAEE",
+      "400": "#54B0E3",
+      "500": "#2899D7",
+      "600": "#1B7FBD",
+      "700": "#156B9F",
+      "800": "#0F5982",
+      "900": "#0E4A6B",
+      "950": "#092F45"
+    },
+    "logo": "400",
+    "progreso": "400"
+  },
+  "universidades": [
+    {
+      "id": "unaj",
+      "sigla": "UNAJ",
+      "nombre": "Universidad Nacional Arturo Jauretche",
+      "corto": "Univ. Nac. Arturo Jauretche",
+      "lugar": "Florencio Varela",
+      "carreras": [
+        "unaj-economia"
+      ],
+      "tema": {
+        "nombre": "Azul",
+        "escala": {
+          "50": "#F0F8FD",
+          "100": "#E4F2FB",
+          "200": "#C3E2F5",
+          "300": "#8FCAEE",
+          "400": "#54B0E3",
+          "500": "#2899D7",
+          "600": "#1B7FBD",
+          "700": "#156B9F",
+          "800": "#0F5982",
+          "900": "#0E4A6B",
+          "950": "#092F45"
+        },
+        "logo": "400",
+        "progreso": "400"
+      }
+    },
+    {
+      "id": "unq",
+      "sigla": "UNQ",
+      "nombre": "Universidad Nacional de Quilmes",
+      "corto": "Univ. Nacional de Quilmes",
+      "lugar": "Bernal y virtual",
+      "carreras": [
+        "unq-tuce",
+        "unq-administracion"
+      ],
+      "tema": {
+        "nombre": "Bordó",
+        "icono": "bordo",
+        "escala": {
+          "50": "#FDF3F4",
+          "100": "#FBE5E8",
+          "200": "#F6CDD3",
+          "300": "#EEA8B2",
+          "400": "#E27786",
+          "500": "#CF4E62",
+          "600": "#B8354A",
+          "700": "#9A283C",
+          "800": "#812437",
+          "900": "#6E2132",
+          "950": "#3D0D18"
+        },
+        "logo": "500",
+        "progreso": "300"
+      }
+    }
+  ]
+}

@@ -114,7 +114,7 @@ data class Recordatorio(
 @Serializable
 data class Backup(
   val formato: Int = 1,
-  val app: String = "UNAJ Economía",
+  val app: String = "Cursada",
   val creado: String,
   val versionBase: Int,
   val perfil: Perfil?,
@@ -124,7 +124,14 @@ data class Backup(
   val eventos: List<Evento>,
   val recordatorios: List<Recordatorio>,
   val asistencias: List<Asistencia>,
-)
+  /** Carrera, acople y apariencia (desde que hay varias carreras). */
+  val seleccion: io.github.fleitasklisch.cursada.data.Seleccion? = null,
+) {
+  companion object {
+    /** «UNAJ Economía»: backups de cuando la app se llamaba así. */
+    val NOMBRES = setOf("Cursada", "UNAJ Economía")
+  }
+}
 
 @Dao
 interface UnajDao {

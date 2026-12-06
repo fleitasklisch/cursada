@@ -1,0 +1,210 @@
+{
+  "version": 1,
+  "universidad": "Universidad Nacional de Quilmes",
+  "sigla": "UNQ",
+  "detalle": "UNQ · Virtual",
+  "modalidad": "Virtual",
+  "mostrarCodigos": false,
+  "id": "unq-tuce",
+  "carrera": "Tecnicatura Universitaria en Ciencias Empresariales",
+  "corto": "Tec. en Cs. Empresariales",
+  "etiqueta": "Técnico",
+  "articulo": "el",
+  "tipo": "tecnicatura",
+  "titulo": "Técnico/a Universitario/a en Ciencias Empresariales",
+  "plan": "Res. CS N° 272/11",
+  "creditos": "160 créditos: 12 obligatorias y 4 electivas de 10 créditos cada una, más el examen de inglés",
+  "duracionAnios": 3,
+  "bloques": [
+    {
+      "id": "obligatorias",
+      "nombre": "Obligatorias"
+    },
+    {
+      "id": "electivas",
+      "nombre": "Electivas",
+      "elegir": 4
+    },
+    {
+      "id": "ingles",
+      "nombre": "Inglés"
+    }
+  ],
+  "materias": [
+    {
+      "codigo": "unq-contab1",
+      "nombre": "Contabilidad I: Básica",
+      "bloque": "obligatorias"
+    },
+    {
+      "codigo": "unq-tributaria",
+      "nombre": "Actuación Tributaria",
+      "bloque": "obligatorias"
+    },
+    {
+      "codigo": "unq-eco1",
+      "nombre": "Economía I: Introducción a la Economía",
+      "bloque": "obligatorias"
+    },
+    {
+      "codigo": "unq-eco2",
+      "nombre": "Economía II: Microeconomía",
+      "bloque": "obligatorias"
+    },
+    {
+      "codigo": "unq-adm1",
+      "nombre": "Administración I: Organización y Administración de Empresas",
+      "bloque": "obligatorias"
+    },
+    {
+      "codigo": "unq-easi",
+      "nombre": "Economía y Administración en la Sociedad de la Información",
+      "bloque": "obligatorias"
+    },
+    {
+      "codigo": "unq-derecho",
+      "nombre": "Introducción al Derecho",
+      "bloque": "obligatorias"
+    },
+    {
+      "codigo": "unq-laboral",
+      "nombre": "Actuación Laboral",
+      "bloque": "obligatorias"
+    },
+    {
+      "codigo": "unq-mate",
+      "nombre": "Matemáticas",
+      "bloque": "obligatorias"
+    },
+    {
+      "codigo": "unq-estad",
+      "nombre": "Estadística",
+      "bloque": "obligatorias"
+    },
+    {
+      "codigo": "unq-hsg",
+      "nombre": "Historia Social General",
+      "bloque": "obligatorias"
+    },
+    {
+      "codigo": "unq-sociol",
+      "nombre": "Teoría Sociológica",
+      "bloque": "obligatorias"
+    },
+    {
+      "codigo": "unq-tuce-e1",
+      "nombre": "Electiva 1",
+      "slotOptativa": "E"
+    },
+    {
+      "codigo": "unq-tuce-e2",
+      "nombre": "Electiva 2",
+      "slotOptativa": "E"
+    },
+    {
+      "codigo": "unq-tuce-e3",
+      "nombre": "Electiva 3",
+      "slotOptativa": "E"
+    },
+    {
+      "codigo": "unq-tuce-e4",
+      "nombre": "Electiva 4",
+      "slotOptativa": "E"
+    }
+  ],
+  "optativas": [
+    {
+      "codigo": "unq-contab2",
+      "nombre": "Contabilidad II: Intermedia",
+      "bloque": "electivas",
+      "slot": "E"
+    },
+    {
+      "codigo": "unq-costos1",
+      "nombre": "Costos I",
+      "bloque": "electivas",
+      "slot": "E"
+    },
+    {
+      "codigo": "unq-eco3",
+      "nombre": "Economía III: Macroeconomía",
+      "bloque": "electivas",
+      "slot": "E"
+    },
+    {
+      "codigo": "unq-adm2",
+      "nombre": "Administración II: Sistemas Administrativos",
+      "bloque": "electivas",
+      "slot": "E"
+    },
+    {
+      "codigo": "unq-rrpp",
+      "nombre": "Relaciones Públicas",
+      "bloque": "electivas",
+      "slot": "E"
+    },
+    {
+      "codigo": "unq-artes",
+      "nombre": "Artes y Estéticas de la Historia de Occidente",
+      "bloque": "electivas",
+      "slot": "E"
+    },
+    {
+      "codigo": "unq-hospitalidad",
+      "nombre": "Gestión de Servicios de la Hospitalidad",
+      "bloque": "electivas",
+      "slot": "E"
+    },
+    {
+      "codigo": "unq-marketing",
+      "nombre": "Marketing",
+      "bloque": "electivas",
+      "slot": "E"
+    },
+    {
+      "codigo": "unq-comex",
+      "nombre": "Introducción al Comercio Internacional",
+      "bloque": "electivas",
+      "slot": "E"
+    },
+    {
+      "codigo": "unq-arancel",
+      "nombre": "Clasificación Arancelaria y Valoración Aduanera",
+      "bloque": "electivas",
+      "slot": "E"
+    },
+    {
+      "codigo": "unq-aduana",
+      "nombre": "Derecho y Legislación Aduanera",
+      "bloque": "electivas",
+      "slot": "E"
+    },
+    {
+      "codigo": "unq-operatoria",
+      "nombre": "Operatoria y Práctica Aduanera del Comercio Internacional",
+      "bloque": "electivas",
+      "slot": "E"
+    }
+  ],
+  "extracurriculares": [
+    {
+      "codigo": "unq-ingles",
+      "nombre": "Inglés técnico (examen de suficiencia)",
+      "bloque": "ingles",
+      "correlativas": []
+    }
+  ],
+  "acoples": [
+    {
+      "carrera": "unq-administracion",
+      "electivas": [
+        "unq-contab2",
+        "unq-costos1",
+        "unq-eco3",
+        "unq-adm2"
+      ],
+      "aviso": "Para que cuenten en Administración elegí Contabilidad II, Costos I, Economía III y Administración II. Te las marcamos en el plan.",
+      "fuente": "Res. CD N° 042/14 (articulación de la TUCE con las carreras de grado)"
+    }
+  ]
+}

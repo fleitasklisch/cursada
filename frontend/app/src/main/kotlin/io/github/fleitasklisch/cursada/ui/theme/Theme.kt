@@ -5,10 +5,13 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import io.github.fleitasklisch.cursada.ui.theme.Paleta as P
 
-private val Esquema = lightColorScheme(
-  primary = P.unaj800, onPrimary = P.white,
-  primaryContainer = P.unaj100, onPrimaryContainer = P.unaj900,
-  secondary = P.unaj500, tertiary = P.amber600,
+/** Se arma en cada composición: los tonos de marca dependen del tema elegido. */
+private fun esquema() = lightColorScheme(
+  primary = P.marca800, onPrimary = P.white,
+  primaryContainer = P.marca100, onPrimaryContainer = P.marca900,
+  secondary = P.marca500, tertiary = P.amber600,
+  // Chips elegidos (estado de la materia, día, tipo de nota): el tono suave del tema, no el lila de Material.
+  secondaryContainer = P.marca100, onSecondaryContainer = P.marca900,
   background = P.gray100, onBackground = P.gray900,
   surface = P.white, onSurface = P.gray900, onSurfaceVariant = P.gray600,
   surfaceContainerHigh = P.white, surfaceContainerHighest = P.white,
@@ -17,4 +20,4 @@ private val Esquema = lightColorScheme(
 
 @Composable
 fun UnajTheme(content: @Composable () -> Unit) =
-  MaterialTheme(colorScheme = Esquema, typography = Typography, content = content)
+  MaterialTheme(colorScheme = esquema(), typography = Typography, content = content)

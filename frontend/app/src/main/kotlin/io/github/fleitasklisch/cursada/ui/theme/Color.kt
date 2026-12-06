@@ -1,6 +1,10 @@
 package io.github.fleitasklisch.cursada.ui.theme
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import io.github.fleitasklisch.cursada.data.plan.Tema
 
 // Generado desde FigCraft (colección «Colores») con variable.export
 object Paleta {
@@ -48,20 +52,55 @@ object Paleta {
   val red800 = Color(0xFF892222)
   val red900 = Color(0xFF722222)
   val red950 = Color(0xFF3E0D0D)
-  val unaj50 = Color(0xFFF0F8FD)
-  val unaj100 = Color(0xFFE4F2FB)
-  val unaj200 = Color(0xFFC3E2F5)
-  val unaj300 = Color(0xFF8FCAEE)
-  val unaj400 = Color(0xFF54B0E3)
-  val unaj500 = Color(0xFF2899D7)
-  val unaj600 = Color(0xFF1B7FBD)
-  val unaj700 = Color(0xFF156B9F)
-  val unaj800 = Color(0xFF0F5982)
-  val unaj900 = Color(0xFF0E4A6B)
-  val unaj950 = Color(0xFF092F45)
+  /*
+   * Tonos de la marca: cambian con el tema (FigCraft, colección «Tema»: Cursada, UNAJ, UNQ).
+   * Se leen de un estado de Compose, así que cambiar el tema recompone la app y los widgets.
+   */
+  var escala by mutableStateOf(Escala.CURSADA)
+  val marca50 get() = escala.tonos[0]
+  val marca100 get() = escala.tonos[1]
+  val marca200 get() = escala.tonos[2]
+  val marca300 get() = escala.tonos[3]
+  val marca400 get() = escala.tonos[4]
+  val marca500 get() = escala.tonos[5]
+  val marca600 get() = escala.tonos[6]
+  val marca700 get() = escala.tonos[7]
+  val marca800 get() = escala.tonos[8]
+  val marca900 get() = escala.tonos[9]
+  val marca950 get() = escala.tonos[10]
+  /** marca/logo: la «C» y el punto del isologo. */
+  val logo get() = escala.logo
+  /** marca/progreso: barras sobre la tarjeta de color. */
+  val progreso get() = escala.progreso
+  /** Drawables estáticos (XML) que acompañan al tema: hay versión azul y bordó. */
+  val bordo get() = escala.icono == "bordo"
   // Entregas y TPs
   val violet100 = Color(0xFFEFEAFB)
   val violet500 = Color(0xFF7B5BD6)
   val violet800 = Color(0xFF4A2E99)
   val white = Color(0xFFFFFFFF)
+}
+
+/** Escala de 11 tonos (50 a 950) de un tema. [icono]: «azul» o «bordo», para elegir drawables (widgets, notificaciones). */
+class Escala(val tonos: List<Color>, val logo: Color, val progreso: Color, val icono: String = "azul") {
+  companion object {
+    private val PASOS = listOf("50", "100", "200", "300", "400", "500", "600", "700", "800", "900", "950")
+
+    /** Azul Cursada (el de la UNAJ): el de siempre, y el que se usa antes de leer el tema. */
+    val CURSADA = Escala(
+      listOf(
+        Color(0xFFF0F8FD), Color(0xFFE4F2FB), Color(0xFFC3E2F5), Color(0xFF8FCAEE), Color(0xFF54B0E3), Color(0xFF2899D7),
+        Color(0xFF1B7FBD), Color(0xFF156B9F), Color(0xFF0F5982), Color(0xFF0E4A6B), Color(0xFF092F45),
+      ),
+      logo = Color(0xFF54B0E3), progreso = Color(0xFF54B0E3),
+    )
+
+    fun de(t: Tema): Escala {
+      val tono = { paso: String -> t.escala[paso]?.let(::hex) }
+      val tonos = PASOS.mapIndexed { i, p -> tono(p) ?: CURSADA.tonos[i] }
+      return Escala(tonos, tono(t.logo) ?: tonos[4], tono(t.progreso) ?: tonos[4], t.icono)
+    }
+
+    private fun hex(s: String) = Color(android.graphics.Color.parseColor(s))
+  }
 }

@@ -22,6 +22,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
@@ -42,8 +45,12 @@ data class MateriaVista(
   val asistencia: Asis,
   /** Hasta cuándo vale la regularidad (solo si está regular y sabemos desde cuándo). */
   val vence: LocalDate? = null,
+  /** Requisito de bloque sin cumplir («Para cursarla: 6 finales del Ciclo básico (tenés 3)»). */
+  val bloqueo: String? = null,
+  /** false: es de la otra carrera del acople (aparece si la estás cursando, pero no en el plan de esta). */
+  val enPlan: Boolean = true,
 ) {
-  val disponible: Boolean get() = faltan.isEmpty()
+  val disponible: Boolean get() = faltan.isEmpty() && bloqueo == null
 }
 
 /** Fecha en que vence la regularidad: [ReglaRegularidad.cuatrimestres] × 6 meses desde que quedó regular. */
@@ -127,10 +134,29 @@ data class Resumen(
   val porcentaje: Int get() = if (total == 0) 0 else aprobadas * 100 / total
 }
 
+/** Avance en una de las carreras del acople (botones «Técnico 9 de 16» / «Licenciatura 9 de 31»). */
+data class Recorrido(val plan: PlanEstudios, val aprobadas: Int, val total: Int)
+
 /** Une el plan estático (JSON) con los datos personales (Room). */
 class Repo(private val context: Context) {
-  val plan: PlanEstudios = PlanLoader.cargar(context)
   val dao = UnajDb.get(context).dao()
+
+  /** Carrera, acople y apariencia elegidos (preferencias). */
+  val seleccion = MutableStateFlow(Preferencias.leer(context))
+  fun planDe(id: String): PlanEstudios = PlanLoader.cargar(context, id)
+  /** Plan de la carrera que se muestra: en un acople, la elegida en la tarjeta de «Mi carrera». */
+  val plan: PlanEstudios get() = planDe(seleccion.value.enVista)
+  /** La otra carrera del acople (la que no se está mostrando). */
+  val otroPlan: PlanEstudios? get() = seleccion.value.otra?.let(::planDe)
+  private val planes: Flow<Pair<PlanEstudios, PlanEstudios?>> = seleccion.map { s -> planDe(s.enVista) to s.otra?.let(::planDe) }
+
+  /** Guarda la elección, cambia los colores y refresca widgets y alarmas. El ícono cambia aparte ([Apariencia.aplicarIcono]). */
+  fun elegir(s: Seleccion) {
+    Preferencias.guardar(context, s)
+    seleccion.value = s
+    Apariencia.aplicar(context, s)
+    fondo.launch { Sincronizador.refrescar(context) }
+  }
 
   val perfil: Flow<Perfil?> = dao.perfil()
   val eventos = dao.eventos()
@@ -138,47 +164,82 @@ class Repo(private val context: Context) {
   val horarios = dao.horarios()
 
   val materias: Flow<List<MateriaVista>> =
-    combine(dao.cursadas(), dao.horarios(), dao.notas(), dao.asistencias()) { c, h, n, a -> vistas(c, h, n, a) }
+    combine(dao.cursadas(), dao.horarios(), dao.notas(), dao.asistencias(), planes) { c, h, n, a, (plan, otro) -> vistas(plan, otro, c, h, n, a) }
 
-  val resumen: Flow<Resumen> = combine(dao.perfil(), dao.cursadas(), dao.promedio()) { p, c, prom ->
-    resumir(p ?: Perfil(), c, prom)
+  val resumen: Flow<Resumen> = combine(dao.perfil(), dao.cursadas(), planes) { p, c, (plan, _) -> resumir(plan, p ?: Perfil(), c) }
+
+  /** Avance en cada carrera del acople, la tecnicatura primero; vacío si hay una sola. */
+  val recorridos: Flow<List<Recorrido>> = combine(dao.cursadas(), seleccion) { c, s ->
+    if (s.acople == null) emptyList()
+    else listOf(s.principal, s.acople).map(::planDe).sortedByDescending { it.esTecnicatura }.map { pl ->
+      val r = resumir(pl, Perfil(), c)
+      Recorrido(pl, r.aprobadas, r.total)
+    }
   }
 
-  fun vistas(cursadas: List<Cursada>, horarios: List<Horario>, notas: List<Nota>, asistencias: List<Asistencia>): List<MateriaVista> {
+  fun vistas(
+    plan: PlanEstudios, otro: PlanEstudios?, cursadas: List<Cursada>, horarios: List<Horario>, notas: List<Nota>, asistencias: List<Asistencia>,
+  ): List<MateriaVista> {
     val porCodigo = cursadas.associateBy { it.codigo }
-    val estado = { cod: String -> estadoEfectivo(cod, porCodigo) }
-    return plan.todas.map { m ->
+    val estado = { cod: String -> estadoEfectivo(plan, cod, porCodigo) }
+    // Las de la otra carrera del acople también se pueden cursar: aparecen en «Asignaturas» y «Cursando ahora».
+    val ajenas = otro?.todas.orEmpty().filter { !plan.tiene(it.codigo) && it.slotOptativa == null }
+    return (plan.todas.map { it to true } + ajenas.map { it to false }).map { (m, propia) ->
       MateriaVista(
         materia = m,
         cursada = porCodigo[m.codigo],
-        estado = estado(m.codigo),
-        faltan = plan.correlativasDe(m).filter { estado(it) < Estado.REGULAR },
+        estado = if (propia) estado(m.codigo) else porCodigo[m.codigo]?.estado ?: Estado.PENDIENTE,
+        faltan = if (propia) plan.correlativasDe(m).filter { estado(it) < Estado.REGULAR } else emptyList(),
         horarios = horarios.filter { it.codigo == m.codigo },
         notas = notas.filter { it.codigo == m.codigo },
         asistencia = calcularAsistencia(porCodigo[m.codigo], horarios.filter { it.codigo == m.codigo }, asistencias.filter { it.codigo == m.codigo }),
         vence = venceRegularidad(porCodigo[m.codigo], plan),
+        bloqueo = if (propia) bloqueo(plan, m, estado) else null,
+        enPlan = propia,
       )
     }
   }
 
-  /** Las optativas I/II del plan se cumplen aprobando cualquier optativa de ese "slot". */
-  private fun estadoEfectivo(codigo: String, c: Map<String, Cursada>): Estado {
+  /**
+   * Las optativas o electivas del plan se cumplen aprobando cualquiera de ese "slot". Si hay varias
+   * del mismo slot (Electiva 1 a 4), cada una toma la siguiente mejor: con dos aprobadas se cumplen dos.
+   */
+  private fun estadoEfectivo(plan: PlanEstudios, codigo: String, c: Map<String, Cursada>): Estado {
     val propio = c[codigo]?.estado ?: Estado.PENDIENTE
     val slot = plan.materia(codigo)?.slotOptativa ?: return propio
-    val deOptativas = plan.optativas.filter { it.slot == slot }.mapNotNull { c[it.codigo]?.estado }
-    return (deOptativas + propio).max()
+    val lugares = plan.materias.filter { it.slotOptativa == slot }
+    val deOptativas = plan.optativas.filter { it.slot == slot }.mapNotNull { c[it.codigo]?.estado }.sortedDescending()
+    val i = lugares.indexOfFirst { it.codigo == codigo }
+    return maxOf(propio, deOptativas.getOrNull(i) ?: Estado.PENDIENTE)
   }
 
-  fun resumir(p: Perfil, cursadas: List<Cursada>, promedio: Double?): Resumen {
+  /** Requisitos por bloque (UNQ: para Nivel II, el 100 % del Ciclo básico y el 50 % del Nivel I aprobados). */
+  private fun bloqueo(plan: PlanEstudios, m: Materia, estado: (String) -> Estado): String? {
+    val b = plan.bloque(m.bloque) ?: return null
+    b.requisitos.forEach { r ->
+      val lista = plan.delBloque(r.bloque)
+      val necesarias = kotlin.math.ceil(lista.size * r.porcentaje / 100.0).toInt()
+      val aprobadas = lista.count { estado(it.codigo) == Estado.APROBADA }
+      if (aprobadas < necesarias) {
+        val nombre = plan.bloque(r.bloque)?.nombre ?: r.bloque
+        return "Para cursarla: $necesarias finales de $nombre (tenés $aprobadas)"
+      }
+    }
+    return null
+  }
+
+  fun resumir(plan: PlanEstudios, p: Perfil, cursadas: List<Cursada>): Resumen {
     val c = cursadas.associateBy { it.codigo }
-    val estados = plan.materias.map { estadoEfectivo(it.codigo, c) }
+    val estados = plan.materias.map { estadoEfectivo(plan, it.codigo, c) }
+    // Promedio de esta carrera: finales aprobados con nota de materias del plan.
+    val notas = cursadas.filter { it.estado == Estado.APROBADA && plan.tiene(it.codigo) }.mapNotNull { it.notaFinal }.filter { it in 1.0..10.0 }
     return Resumen(
       perfil = p,
       aprobadas = estados.count { it == Estado.APROBADA },
       total = plan.materias.size,
       cursando = cursadas.count { it.estado == Estado.CURSANDO },
       finalesPendientes = cursadas.count { it.estado == Estado.REGULAR },
-      promedio = promedio,
+      promedio = notas.takeIf { it.isNotEmpty() }?.average(),
     )
   }
 
@@ -218,7 +279,7 @@ class Repo(private val context: Context) {
   suspend fun exportar(): String = json.encodeToString(
     Backup.serializer(),
     Backup(
-      creado = LocalDateTime.now().toString(), versionBase = 2, perfil = dao.perfilAhora(),
+      creado = LocalDateTime.now().toString(), versionBase = 2, perfil = dao.perfilAhora(), seleccion = seleccion.value,
       cursadas = dao.cursadasAhora(), horarios = dao.horariosAhora(), notas = dao.notasAhora(),
       eventos = dao.eventosAhora(), recordatorios = dao.recordatoriosAhora(), asistencias = dao.asistenciasAhora(),
     ),
@@ -227,8 +288,10 @@ class Repo(private val context: Context) {
   /** Valida el archivo antes de tocar nada; si no es un backup de esta app, lanza una excepción. */
   suspend fun importar(texto: String): Backup {
     val b = json.decodeFromString(Backup.serializer(), texto)
-    require(b.app == "UNAJ Economía") { "No es un backup de esta app" }
+    require(b.app in Backup.NOMBRES) { "No es un backup de esta app" }
     cambio { dao.reemplazarTodo(b) }
+    // Los backups de antes de que hubiera varias carreras no traen la elección: se queda la actual.
+    b.seleccion?.let(::elegir)
     return b
   }
 
@@ -236,9 +299,9 @@ class Repo(private val context: Context) {
 
   private fun armar(c: List<Cursada>, h: List<Horario>, e: List<Evento>, r: List<Recordatorio>, a: List<Asistencia>, p: Perfil?): Instantanea {
     val ahora = System.currentTimeMillis()
-    val prom = c.filter { it.estado == Estado.APROBADA }.mapNotNull { it.notaFinal }.filter { it in 1.0..10.0 }.average().takeIf { !it.isNaN() }
+    val plan = plan
     val cursando = c.filter { it.estado == Estado.CURSANDO }.map { it.codigo }.toSet()
-    return Instantanea(plan, c, h.filter { it.codigo in cursando }, e.filter { it.fechaHora >= ahora }, r.filter { !it.hecho }, a, resumir(p ?: Perfil(), c, prom))
+    return Instantanea(plan, c, h.filter { it.codigo in cursando }, e.filter { it.fechaHora >= ahora }, r.filter { !it.hecho }, a, resumir(plan, p ?: Perfil(), c), otroPlan)
   }
 
   suspend fun instantanea(): Instantanea =
@@ -247,8 +310,8 @@ class Repo(private val context: Context) {
   // El perfil trae la meta de promedio que muestra el widget «Mi carrera».
   val instantaneaFlow: Flow<Instantanea> =
     combine(
-      combine(dao.cursadas(), dao.horarios(), dao.eventos(), dao.recordatorios(), dao.asistencias(), ::Quinteto), dao.perfil(),
-    ) { (c, h, e, r, a), p -> armar(c, h, e, r, a, p) }
+      combine(dao.cursadas(), dao.horarios(), dao.eventos(), dao.recordatorios(), dao.asistencias(), ::Quinteto), dao.perfil(), seleccion,
+    ) { (c, h, e, r, a), p, _ -> armar(c, h, e, r, a, p) }
 
   private data class Quinteto(val c: List<Cursada>, val h: List<Horario>, val e: List<Evento>, val r: List<Recordatorio>, val a: List<Asistencia>)
 
@@ -269,8 +332,10 @@ data class Instantanea(
   val pendientes: List<Recordatorio>,
   val asistencias: List<Asistencia>,
   val resumen: Resumen,
+  /** La otra carrera del acople: sus materias también pueden estar en curso. */
+  val otro: PlanEstudios? = null,
 ) {
-  fun nombre(codigo: String?) = codigo?.let { plan.materia(it)?.nombre } ?: ""
+  fun nombre(codigo: String?) = codigo?.let { plan.materia(it)?.nombre ?: otro?.materia(it)?.nombre } ?: ""
 
   /** Próximas ocurrencias de clase (a partir de ahora). */
   fun proximasClases(desde: LocalDateTime = LocalDateTime.now()): List<Pair<LocalDateTime, Horario>> =
@@ -327,7 +392,7 @@ data class Instantanea(
 
   /** Calculadora de meta con las notas finales cargadas. */
   fun meta(objetivo: Double) = Meta(
-    objetivo, cursadas.mapNotNull { it.notaFinal?.takeIf { n -> n in 1.0..10.0 } },
+    objetivo, cursadas.filter { it.estado == Estado.APROBADA && plan.tiene(it.codigo) }.mapNotNull { it.notaFinal?.takeIf { n -> n in 1.0..10.0 } },
     (resumen.total - resumen.aprobadas).coerceAtLeast(0), plan.notaAprobacion,
   )
 

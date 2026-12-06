@@ -71,16 +71,15 @@ fun Asignaturas(plan: PlanEstudios, materias: List<MateriaVista>, eventos: List<
       }
     }
     else -> Lista {
-      materias.filter { it.estado == Estado.PENDIENTE && it.materia.slotOptativa == null }
+      materias.filter { it.enPlan && it.estado == Estado.PENDIENTE && it.materia.slotOptativa == null }
         .sortedByDescending { it.disponible }
         .forEach { m ->
           Fila({ onMateria(m.materia.codigo) }) {
-            NumeroMateria(m.materia.codigo)
+            plan.numero(m.materia)?.let { NumeroMateria(it) }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
               Txt(m.materia.nombre, 13.sp, SemiBold)
               Txt(
-                if (!m.disponible) textoCorrelativas(m.faltan)
-                else if (m.materia.anio > 0) "${m.materia.anio}.º año" else "Extracurricular / optativa",
+                if (!m.disponible) m.bloqueo ?: textoCorrelativas(m.faltan) else ubicacion(plan, m.materia),
                 11.sp, c = if (m.disponible) P.gray600 else P.red700,
               )
             }
@@ -90,13 +89,13 @@ fun Asignaturas(plan: PlanEstudios, materias: List<MateriaVista>, eventos: List<
     }
   }
 
-  val disponibles = materias.count { it.estado == Estado.PENDIENTE && it.disponible && it.materia.slotOptativa == null }
-  Tarjeta(fondo = P.unaj100) {
-    Txt("Inscripción a materias", 13.sp, SemiBold, P.unaj900)
+  val disponibles = materias.count { it.enPlan && it.estado == Estado.PENDIENTE && it.disponible && it.materia.slotOptativa == null }
+  Tarjeta(fondo = P.marca100) {
+    Txt("Inscripción a materias", 13.sp, SemiBold, P.marca900)
     Espacio(h = 4)
     Txt(
-      "Según tus correlativas podés anotarte en $disponibles materias. Te avisamos de las fechas si las cargás en Calendario como «Trámite».",
-      12.sp, c = P.unaj700,
+      "Según ${if (plan.bloques.any { it.requisitos.isNotEmpty() }) "los requisitos del plan" else "tus correlativas"} podés anotarte en $disponibles materias. Te avisamos de las fechas si las cargás en Calendario como «Trámite».",
+      12.sp, c = P.marca700,
     )
   }
 }
@@ -107,8 +106,8 @@ private fun TarjetaAsignatura(plan: PlanEstudios, m: MateriaVista, proximo: Even
   val c = m.cursada
   Tarjeta(Modifier.clickable(onClick = onClick)) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-      Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(P.unaj100), Alignment.Center) {
-        Txt(m.materia.sigla, 11.sp, FontWeight.Bold, P.unaj800)
+      Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(P.marca100), Alignment.Center) {
+        Txt(m.materia.sigla, 11.sp, FontWeight.Bold, P.marca800)
       }
       Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Txt(m.materia.nombre, 16.sp, FontWeight.Bold, maxLines = 2)
@@ -151,7 +150,7 @@ private fun TarjetaAsignatura(plan: PlanEstudios, m: MateriaVista, proximo: Even
         12.sp, SemiBold, if (proximo != null) proximo.tipo.filtro().texto else P.gray500, Modifier.weight(1f), maxLines = 1,
       )
       Espacio(w = 8)
-      Txt("Ver detalle", 12.sp, SemiBold, P.unaj700)
+      Txt("Ver detalle", 12.sp, SemiBold, P.marca700)
     }
   }
 }
@@ -163,3 +162,7 @@ private fun Metrica(titulo: String, valor: String, modifier: Modifier, extra: @C
     Txt(valor, 16.sp, FontWeight.Bold)
     extra()
   }
+
+/** Dónde está la materia en el plan: «3.º año», «Nivel I», «Optativa · Financiera». */
+fun ubicacion(plan: PlanEstudios, m: io.github.fleitasklisch.cursada.data.plan.Materia): String =
+  plan.bloque(m.bloque)?.nombre ?: m.anio.takeIf { it > 0 }?.let { "$it.º año" } ?: m.orientacion?.let { "Optativa · $it" } ?: "Extracurricular"

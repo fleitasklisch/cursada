@@ -2,7 +2,6 @@ package io.github.fleitasklisch.cursada.ui
 
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,7 +35,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -44,7 +42,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.fleitasklisch.cursada.R
 import io.github.fleitasklisch.cursada.data.db.Estado
 import io.github.fleitasklisch.cursada.data.db.Horario
 import io.github.fleitasklisch.cursada.data.enumerar
@@ -82,14 +79,14 @@ fun Txt(
   maxLines = maxLines, overflow = TextOverflow.Ellipsis,
 )
 
-/** Header: logo «Cursada · Economía» + avatar con iniciales. */
+/** Header: logo propio «Cursada» (el mismo en todas las carreras) + avatar con iniciales. */
 @Composable
 fun Encabezado(nombre: String, onPerfil: () -> Unit) {
   Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-    Image(painterResource(R.drawable.logo_cursada), "Cursada · Economía", Modifier.size(108.dp, 31.dp))
-    Box(Modifier.size(36.dp).clip(CircleShape).background(P.unaj100).clickable(onClick = onPerfil), Alignment.Center) {
+    LogoEncabezado()
+    Box(Modifier.size(36.dp).clip(CircleShape).background(P.marca100).clickable(onClick = onPerfil), Alignment.Center) {
       val ini = nombre.split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() }
-      Txt(ini.ifBlank { "?" }, 13.sp, SemiBold, P.unaj800)
+      Txt(ini.ifBlank { "?" }, 13.sp, SemiBold, P.marca800)
     }
   }
 }
@@ -112,9 +109,9 @@ fun Pastillas(opciones: List<String>, actual: Int, onSelect: (Int) -> Unit) {
     opciones.forEachIndexed { i, o ->
       val activo = i == actual
       Box(
-        Modifier.onPlaced { posiciones[i] = it.positionInParent().x.toInt() }.clip(CircleShape).background(if (activo) P.unaj800 else P.unaj100).clickable { onSelect(i) }
+        Modifier.onPlaced { posiciones[i] = it.positionInParent().x.toInt() }.clip(CircleShape).background(if (activo) P.marca800 else P.marca100).clickable { onSelect(i) }
           .padding(horizontal = 16.dp, vertical = 8.dp),
-      ) { Txt(o, 12.sp, if (activo) SemiBold else FontWeight.Medium, if (activo) P.white else P.unaj800) }
+      ) { Txt(o, 12.sp, if (activo) SemiBold else FontWeight.Medium, if (activo) P.white else P.marca800) }
     }
   }
 }
@@ -138,7 +135,7 @@ fun Segmentado(opciones: List<String>, actual: Int, onSelect: (Int) -> Unit) {
 fun TituloSeccion(titulo: String, extra: String? = null, onExtra: (() -> Unit)? = null) {
   Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.Bottom) {
     Txt(titulo, 16.sp, FontWeight.Bold)
-    if (extra != null) Txt(extra, 12.sp, SemiBold, if (onExtra != null) P.unaj700 else P.gray600, Modifier.then(if (onExtra != null) Modifier.clickable(onClick = onExtra) else Modifier))
+    if (extra != null) Txt(extra, 12.sp, SemiBold, if (onExtra != null) P.marca700 else P.gray600, Modifier.then(if (onExtra != null) Modifier.clickable(onClick = onExtra) else Modifier))
   }
 }
 
@@ -168,7 +165,7 @@ fun ChipEstado(estado: Estado, disponible: Boolean = true) {
   val (texto, fondo, color) = when (estado) {
     Estado.APROBADA -> Triple("Aprobada", P.green100, P.green700)
     Estado.REGULAR -> Triple("Final pendiente", P.amber100, P.amber800)
-    Estado.CURSANDO -> Triple("Cursando", P.unaj100, P.unaj800)
+    Estado.CURSANDO -> Triple("Cursando", P.marca100, P.marca800)
     Estado.PENDIENTE -> Triple(if (disponible) "Por cursar" else "Bloqueada", P.gray200, P.gray600)
   }
   Box(Modifier.clip(CircleShape).background(fondo).padding(horizontal = 8.dp, vertical = 4.dp)) { Txt(texto, 11.sp, SemiBold, color) }
@@ -205,10 +202,10 @@ fun CampoFechaHora(valor: LocalDateTime, onChange: (LocalDateTime) -> Unit) {
   Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     OutlinedButton({
       DatePickerDialog(ctx, { _, y, m, d -> onChange(valor.withYear(y).withMonth(m + 1).withDayOfMonth(d)) }, valor.year, valor.monthValue - 1, valor.dayOfMonth).show()
-    }) { Txt(valor.fmt("EEE d/M/yyyy").cap(), c = P.unaj800) }
+    }) { Txt(valor.fmt("EEE d/M/yyyy").cap(), c = P.marca800) }
     OutlinedButton({
       TimePickerDialog(ctx, { _, h, m -> onChange(valor.withHour(h).withMinute(m)) }, valor.hour, valor.minute, true).show()
-    }) { Txt(valor.fmt("HH:mm"), c = P.unaj800) }
+    }) { Txt(valor.fmt("HH:mm"), c = P.marca800) }
   }
 }
 
@@ -228,7 +225,7 @@ fun AvisoNoOficial() = Tarjeta(fondo = P.amber50, borde = P.amber200, pad = 12) 
   Txt("App no oficial", 12.sp, SemiBold, P.amber900)
   Espacio(h = 4)
   Txt(
-    "La armó un alumno para organizarse mejor con la cursada. No la hizo ni la respalda nadie de la UNAJ, así que para fechas, inscripciones y trámites chequeá siempre la info oficial de la universidad.",
+    "La armó un alumno para organizarse mejor con la cursada. No la hizo ni la respalda ninguna universidad, así que para fechas, inscripciones y trámites chequeá siempre la info oficial de la tuya.",
     12.sp, c = P.amber800,
   )
 }

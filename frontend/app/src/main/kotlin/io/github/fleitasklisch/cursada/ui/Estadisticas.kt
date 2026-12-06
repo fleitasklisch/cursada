@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.res.painterResource
-import io.github.fleitasklisch.cursada.R
 import io.github.fleitasklisch.cursada.data.db.Perfil
 import io.github.fleitasklisch.cursada.data.enumerar
 import io.github.fleitasklisch.cursada.data.enumerar
@@ -57,6 +55,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.fleitasklisch.cursada.data.MateriaVista
+import io.github.fleitasklisch.cursada.data.Recorrido
 import io.github.fleitasklisch.cursada.data.Resumen
 import io.github.fleitasklisch.cursada.data.db.Estado
 import io.github.fleitasklisch.cursada.data.plan.PlanEstudios
@@ -68,13 +67,15 @@ import kotlin.math.roundToInt
 /* Colores por estado: los mismos que los chips de la app (identidad, no ranking). */
 private val C_APROBADA = P.green600
 private val C_REGULAR = P.amber500
-private val C_CURSANDO = P.unaj500
+private val C_CURSANDO get() = P.marca500
 private val C_PENDIENTE = P.gray200
 
 /** Pantalla que se abre al tocar la tarjeta azul de «Mi carrera». */
 @Composable
-fun Estadisticas(plan: PlanEstudios, resumen: Resumen, materias: List<MateriaVista>, onMeta: () -> Unit, onPerfil: (Perfil) -> Unit) {
-  val obligatorias = materias.filter { v -> plan.materias.any { it.codigo == v.materia.codigo } }
+fun Estadisticas(
+  plan: PlanEstudios, recorridos: List<Recorrido>, resumen: Resumen, materias: List<MateriaVista>, onMeta: () -> Unit, onPerfil: (Perfil) -> Unit,
+) {
+  val obligatorias = materias.filter { v -> v.enPlan && plan.materias.any { it.codigo == v.materia.codigo } }
   val faltan = (resumen.total - resumen.aprobadas).coerceAtLeast(0)
 
   // Héroes: avance, promedio y egreso estimado
@@ -97,19 +98,33 @@ fun Estadisticas(plan: PlanEstudios, resumen: Resumen, materias: List<MateriaVis
     12.sp, c = P.gray600,
   )
 
-  PlanPorAnio(plan, obligatorias, materias)
+  PlanPorAnio(plan, obligatorias, materias.filter { it.enPlan })
   val perfil = resumen.perfil
-  plan.tituloIntermedio.hasta.toIntOrNull()?.let { hasta ->
-    val parte = obligatorias.filter { (it.materia.codigo.toIntOrNull() ?: Int.MAX_VALUE) <= hasta }
+  val tec = recorridos.firstOrNull { it.plan.esTecnicatura }
+  val grado = recorridos.firstOrNull { !it.plan.esTecnicatura }
+  if (tec != null && grado != null) {
+    // Acople: la tecnicatura es el título intermedio de la licenciatura.
     TarjetaTitulo(
-      "Título intermedio", plan.tituloIntermedio.nombre, "materias 1 a $hasta", parte.count { it.estado == Estado.APROBADA }, parte.size,
+      "Título intermedio", tec.plan.titulo, "las ${tec.total} materias de la tecnicatura", tec.aprobadas, tec.total,
       perfil.nombre, perfil.intermedioTramitado, oro = false,
     ) { onPerfil(perfil.copy(intermedioTramitado = it)) }
+    TarjetaTitulo(
+      "Título de grado", grado.plan.titulo, "todas las materias del plan", grado.aprobadas, grado.total,
+      perfil.nombre, perfil.tituloTramitado, oro = true,
+    ) { onPerfil(perfil.copy(tituloTramitado = it)) }
+  } else {
+    plan.tituloIntermedio?.let { ti ->
+      val parte = obligatorias.filter { it.materia.codigo in plan.delIntermedio }
+      TarjetaTitulo(
+        "Título intermedio", ti.nombre, "materias 1 a ${ti.hasta}", parte.count { it.estado == Estado.APROBADA }, parte.size,
+        perfil.nombre, perfil.intermedioTramitado, oro = false,
+      ) { onPerfil(perfil.copy(intermedioTramitado = it)) }
+    }
+    TarjetaTitulo(
+      if (plan.esTecnicatura) "Título de pregrado" else "Título de grado", plan.titulo, "todas las materias del plan",
+      obligatorias.count { it.estado == Estado.APROBADA }, obligatorias.size, perfil.nombre, perfil.tituloTramitado, oro = true,
+    ) { onPerfil(perfil.copy(tituloTramitado = it)) }
   }
-  TarjetaTitulo(
-    "Título de grado", plan.carrera.replace("Licenciatura", "Licenciado/a"), "todas las materias del plan",
-    obligatorias.count { it.estado == Estado.APROBADA }, obligatorias.size, perfil.nombre, perfil.tituloTramitado, oro = true,
-  ) { onPerfil(perfil.copy(tituloTramitado = it)) }
   TarjetaMeta(resumen, materias, plan, onMeta)
   EvolucionNotas(materias, resumen.perfil.promedioObjetivo)
   DistribucionNotas(materias, plan.notaAprobacion)
@@ -121,7 +136,7 @@ private fun Heroe(valor: String, etiqueta: String, modifier: Modifier) = Column(
   modifier.fillMaxHeight().clip(RoundedCornerShape(16.dp)).background(P.white).padding(12.dp),
   verticalArrangement = Arrangement.spacedBy(4.dp),
 ) {
-  Txt(valor, 22.sp, FontWeight.Bold, P.unaj900)
+  Txt(valor, 22.sp, FontWeight.Bold, P.marca900)
   Txt(etiqueta, 11.sp, c = P.gray600)
 }
 
@@ -148,8 +163,10 @@ private fun Leyenda(color: Color, texto: String, linea: Boolean = false, puntead
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PlanPorAnio(plan: PlanEstudios, obligatorias: List<MateriaVista>, todas: List<MateriaVista>) =
-  Grafico("Plan por año", "Cuántas materias de cada año aprobaste, tenés con final pendiente o estás cursando") {
+private fun PlanPorAnio(plan: PlanEstudios, obligatorias: List<MateriaVista>, todas: List<MateriaVista>) = Grafico(
+  if (plan.bloques.isEmpty()) "Plan por año" else "Plan por bloque",
+  "Cuántas materias de cada ${if (plan.bloques.isEmpty()) "año" else "bloque"} aprobaste, tenés con final pendiente o estás cursando",
+) {
     val cuenta = { e: Estado -> obligatorias.count { it.estado == e } }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
       Leyenda(C_APROBADA, "Aprobadas ${cuenta(Estado.APROBADA)}")
@@ -158,12 +175,11 @@ private fun PlanPorAnio(plan: PlanEstudios, obligatorias: List<MateriaVista>, to
       Leyenda(P.gray300, "Por cursar ${cuenta(Estado.PENDIENTE)}")
     }
     Espacio(h = 12)
-    val grupos = (1..plan.duracionAnios).map { a -> "$a.º año" to obligatorias.filter { it.materia.anio == a } } +
-      listOf("Extra" to todas.filter { v -> plan.extracurriculares.any { it.codigo == v.materia.codigo } })
+    val grupos = gruposAvance(plan).map { (nombre, ms) -> nombre to ms.mapNotNull { m -> todas.firstOrNull { it.materia.codigo == m.codigo } } }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
       grupos.filter { it.second.isNotEmpty() }.forEach { (nombre, lista) ->
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-          Txt(nombre, 12.sp, FontWeight.Medium, P.gray700, Modifier.width(48.dp))
+          Txt(nombre, 12.sp, FontWeight.Medium, P.gray700, Modifier.width(if (plan.bloques.isEmpty()) 48.dp else 84.dp), maxLines = 1)
           Row(Modifier.weight(1f).height(14.dp).clip(RoundedCornerShape(4.dp)), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             listOf(Estado.APROBADA to C_APROBADA, Estado.REGULAR to C_REGULAR, Estado.CURSANDO to C_CURSANDO, Estado.PENDIENTE to C_PENDIENTE)
               .map { (e, c) -> lista.count { it.estado == e } to c }.filter { it.first > 0 }
@@ -191,7 +207,7 @@ private fun TarjetaTitulo(
     else Grafico(etiqueta, "$titulo: $alcance") {
       Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.Bottom) {
         Txt(if (completo) "¡Lo tenés! Ya podés tramitarlo." else "Te faltan ${total - ok}", 13.sp, SemiBold)
-        Txt("$ok de $total", 13.sp, FontWeight.Bold, P.unaj800)
+        Txt("$ok de $total", 13.sp, FontWeight.Bold, P.marca800)
       }
       Espacio(h = 8)
       BarraProgreso(if (total == 0) 0f else ok / total.toFloat(), C_APROBADA, alto = 8)
@@ -199,7 +215,7 @@ private fun TarjetaTitulo(
         Espacio(h = 14)
         Button(
           { onTramitado(true) }, Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
-          colors = ButtonDefaults.buttonColors(containerColor = P.unaj800),
+          colors = ButtonDefaults.buttonColors(containerColor = P.marca800),
         ) { Text("Ya lo tramité") }
       }
     }
@@ -209,32 +225,32 @@ private fun TarjetaTitulo(
 /** La tarjeta «muta»: fondo oscuro, medalla con el isologo y el título a tu nombre. */
 @Composable
 private fun TituloObtenido(etiqueta: String, titulo: String, materias: Int, nombre: String, oro: Boolean, onDeshacer: () -> Unit) {
-  val fondo = if (oro) Brush.linearGradient(listOf(P.unaj900, P.unaj950, Color(0xFF3A2A0A)))
-  else Brush.linearGradient(listOf(P.unaj700, P.unaj900))
+  val fondo = if (oro) Brush.linearGradient(listOf(P.marca900, P.marca950, Color(0xFF3A2A0A)))
+  else Brush.linearGradient(listOf(P.marca700, P.marca900))
   Column(
     Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(fondo).padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 6.dp),
   ) {
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
       Medalla(oro)
       Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Txt(etiqueta.uppercase() + " · OBTENIDO", 10.sp, FontWeight.Bold, if (oro) P.amber300 else P.unaj200)
+        Txt(etiqueta.uppercase() + " · OBTENIDO", 10.sp, FontWeight.Bold, if (oro) P.amber300 else P.marca200)
         Txt(titulo, if (oro) 19.sp else 17.sp, FontWeight.Bold, P.white)
-        if (nombre.isNotBlank()) Txt(nombre, 13.sp, FontWeight.Medium, if (oro) P.amber200 else P.unaj100)
-        Txt("$materias materias aprobadas. ¡Lo lograste!", 12.sp, c = P.unaj200)
+        if (nombre.isNotBlank()) Txt(nombre, 13.sp, FontWeight.Medium, if (oro) P.amber200 else P.marca100)
+        Txt("$materias materias aprobadas. ¡Lo lograste!", 12.sp, c = P.marca200)
       }
     }
-    TextButton(onDeshacer, Modifier.align(Alignment.End)) { Txt("Aún no lo tramité", 11.sp, FontWeight.Medium, P.unaj300) }
+    TextButton(onDeshacer, Modifier.align(Alignment.End)) { Txt("Aún no lo tramité", 11.sp, FontWeight.Medium, P.marca300) }
   }
 }
 
 /** Escarapela: tiras de cinta, borde festoneado, aro y el isologo al centro. Plateada-celeste o dorada. */
 @Composable
 private fun Medalla(oro: Boolean) = Box(Modifier.size(92.dp, 112.dp)) {
-  val festón = if (oro) P.amber500 else P.unaj300
-  val cuerpo = if (oro) P.amber400 else P.unaj200
-  val aro = if (oro) P.amber700 else P.unaj500
-  val cintaA = if (oro) P.unaj500 else P.unaj400
-  val cintaB = if (oro) P.unaj700 else P.unaj600
+  val festón = if (oro) P.amber500 else P.marca300
+  val cuerpo = if (oro) P.amber400 else P.marca200
+  val aro = if (oro) P.amber700 else P.marca500
+  val cintaA = if (oro) P.marca500 else P.marca400
+  val cintaB = if (oro) P.marca700 else P.marca600
   Canvas(Modifier.fillMaxSize()) {
     val cx = size.width / 2; val cy = 44.dp.toPx(); val u = 1.dp.toPx()
     fun cinta(signo: Float, c: Color) = drawPath(Path().apply {
@@ -254,7 +270,7 @@ private fun Medalla(oro: Boolean) = Box(Modifier.size(92.dp, 112.dp)) {
     drawCircle(aro, 28 * u, Offset(cx, cy), style = Stroke(2.5f * u))
     drawCircle(P.white, 25 * u, Offset(cx, cy))
   }
-  Image(painterResource(R.drawable.isologo_cursada), null, Modifier.align(Alignment.TopCenter).padding(top = 32.dp).size(29.dp, 24.dp))
+  Isologo(Modifier.align(Alignment.TopCenter).padding(top = 32.dp).size(29.dp, 24.dp))
 }
 
 /* ---------- Meta: calculadora inversa ---------- */
@@ -292,9 +308,9 @@ private fun TarjetaMeta(resumen: Resumen, materias: List<MateriaVista>, plan: Pl
       )
       Espacio(h = 8)
       Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Leyenda(P.unaj200, "Promedios posibles")
+        Leyenda(P.marca200, "Promedios posibles")
         Leyenda(P.amber600, "Meta", linea = true)
-        if (m.actual != null) Leyenda(P.unaj800, "Hoy")
+        if (m.actual != null) Leyenda(P.marca800, "Hoy")
       }
     }
     TextButton(onMeta) { Text("Cambiar meta") }
@@ -310,11 +326,11 @@ private fun RangoPromedio(min: Double, max: Double, meta: Double, hoy: Double?, 
     val x = { v: Double -> ((v - notaMin) / (10 - notaMin)).toFloat().coerceIn(0f, 1f) * size.width }
     val y = 12.dp.toPx(); val alto = 10.dp.toPx(); val r = 4.dp.toPx()
     drawRoundRect(P.gray200, Offset(0f, y), androidx.compose.ui.geometry.Size(size.width, alto), androidx.compose.ui.geometry.CornerRadius(r))
-    drawRoundRect(P.unaj200, Offset(x(min), y), androidx.compose.ui.geometry.Size(x(max) - x(min), alto), androidx.compose.ui.geometry.CornerRadius(r))
+    drawRoundRect(P.marca200, Offset(x(min), y), androidx.compose.ui.geometry.Size(x(max) - x(min), alto), androidx.compose.ui.geometry.CornerRadius(r))
     drawLine(P.amber600, Offset(x(meta), y - 6.dp.toPx()), Offset(x(meta), y + alto + 6.dp.toPx()), 2.dp.toPx(), StrokeCap.Round)
     if (hoy != null) {
       drawCircle(P.white, 6.dp.toPx(), Offset(x(hoy), y + alto / 2))
-      drawCircle(P.unaj800, 4.dp.toPx(), Offset(x(hoy), y + alto / 2))
+      drawCircle(P.marca800, 4.dp.toPx(), Offset(x(hoy), y + alto / 2))
     }
     (notaMin..10).forEach { n ->
       val t = medidor.measure("$n", estilo)
@@ -375,18 +391,18 @@ private fun EvolucionNotas(materias: List<MateriaVista>, meta: Double?) {
       )
       // Promedio acumulado (línea)
       val camino = Path().apply { acumulado.forEachIndexed { i, v -> if (i == 0) moveTo(x(i), y(v)) else lineTo(x(i), y(v)) } }
-      drawPath(camino, P.unaj800, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+      drawPath(camino, P.marca800, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
       // Notas (puntos con anillo del color de fondo)
       notas.forEachIndexed { i, v ->
         val c = Offset(x(i), y(v))
         drawCircle(P.white, (if (i == sel) 7 else 6).dp.toPx(), c)
-        drawCircle(if (i == sel) P.unaj600 else P.unaj300, (if (i == sel) 5 else 4).dp.toPx(), c)
+        drawCircle(if (i == sel) P.marca600 else P.marca300, (if (i == sel) 5 else 4).dp.toPx(), c)
       }
     }
     Espacio(h = 10)
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-      Leyenda(P.unaj300, "Nota final")
-      Leyenda(P.unaj800, "Promedio acumulado", linea = true)
+      Leyenda(P.marca300, "Nota final")
+      Leyenda(P.marca800, "Promedio acumulado", linea = true)
       if (meta != null) Leyenda(P.amber600, "Meta ${meta.nota()}", linea = true, punteada = true)
     }
   }
@@ -408,7 +424,7 @@ private fun DistribucionNotas(materias: List<MateriaVista>, notaMin: Int) {
           val h = (90f * n / max).coerceAtLeast(if (n > 0) 4f else 2f)
           Box(
             Modifier.fillMaxWidth().height(h.dp)
-              .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)).background(if (n > 0) P.unaj600 else P.gray200),
+              .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)).background(if (n > 0) P.marca600 else P.gray200),
           )
           Txt("$nota", 11.sp, c = P.gray600)
         }

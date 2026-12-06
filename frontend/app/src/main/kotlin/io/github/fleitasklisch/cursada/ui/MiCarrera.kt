@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.fleitasklisch.cursada.data.MateriaVista
+import io.github.fleitasklisch.cursada.data.Recorrido
 import io.github.fleitasklisch.cursada.data.Meta
 import io.github.fleitasklisch.cursada.data.Resumen
 import io.github.fleitasklisch.cursada.data.aFecha
@@ -39,32 +40,40 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import io.github.fleitasklisch.cursada.data.enDias
 
-private val ANIOS = listOf("1.er año", "2.º año", "3.er año", "4.º año", "5.º año", "Optativas", "Extracurriculares")
-
+/**
+ * [otro] y [recorridos]: la otra carrera del acople y el avance en cada una. Con acople, la tarjeta
+ * suma los botones «Técnico 9 de 16» / «Licenciatura 9 de 31», que cambian lo que se muestra.
+ */
 @Composable
 fun MiCarrera(
-  plan: PlanEstudios, resumen: Resumen, materias: List<MateriaVista>, eventos: List<Evento>,
+  plan: PlanEstudios, otro: PlanEstudios?, recorridos: List<Recorrido>, resumen: Resumen, materias: List<MateriaVista>, eventos: List<Evento>,
   onMateria: (String) -> Unit, onVerHorarios: () -> Unit, onMeta: () -> Unit, onEstadisticas: () -> Unit, onCalendario: () -> Unit,
+  onVista: (String) -> Unit,
 ) {
   // Tarjeta principal: tocarla abre las estadísticas
   Column(
-    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(P.unaj800).clickable(onClick = onEstadisticas).padding(20.dp),
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(P.marca800).clickable(onClick = onEstadisticas).padding(20.dp),
     verticalArrangement = Arrangement.spacedBy(16.dp),
   ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
       Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-        Txt("CARRERA DE GRADO", 11.sp, SemiBold, P.unaj200)
-        Txt("Estadísticas ›", 11.sp, SemiBold, P.unaj200)
+        val etiqueta = when {
+          !plan.esTecnicatura -> "CARRERA DE GRADO"
+          otro != null -> "TÍTULO INTERMEDIO"
+          else -> "TECNICATURA"
+        }
+        Txt(etiqueta, 11.sp, SemiBold, P.marca200)
+        Txt("Estadísticas ›", 11.sp, SemiBold, P.marca200)
       }
-      Txt(plan.carrera, 18.sp, FontWeight.Bold, P.white)
-      Txt(listOfNotNull("Plan 2020", resumen.perfil.anioIngreso?.let { "Ingreso $it" }).joinToString(" · "), 12.sp, c = P.unaj200)
+      Txt(plan.corto, 18.sp, FontWeight.Bold, P.white)
+      Txt(listOfNotNull(plan.detalle.ifBlank { null }, resumen.perfil.anioIngreso?.let { "Ingreso $it" }).joinToString(" · "), 12.sp, c = P.marca200)
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
       Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.Bottom) {
         Txt("${resumen.aprobadas} de ${resumen.total} materias aprobadas", 12.sp, FontWeight.Medium, P.white)
         Txt("${resumen.porcentaje}%", 18.sp, FontWeight.Bold, P.white)
       }
-      BarraProgreso(resumen.porcentaje / 100f, P.unaj400, P.white.copy(alpha = .15f))
+      BarraProgreso(resumen.porcentaje / 100f, P.progreso, P.white.copy(alpha = .15f))
     }
     Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       val meta = resumen.perfil.promedioObjetivo?.let { metaDe(it, materias, resumen, plan) }
@@ -87,10 +96,11 @@ fun MiCarrera(
           verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
           Txt(v, 18.sp, FontWeight.Bold, P.white)
-          Txt(l, 11.sp, c = P.unaj200)
+          Txt(l, 11.sp, c = P.marca200)
         }
       }
     }
+    if (recorridos.size > 1) SelectorRecorrido(recorridos, plan.id, onVista)
   }
 
   // Próximas fechas: parciales, entregas y finales + regularidades que vencen en menos de 90 días
@@ -139,32 +149,36 @@ fun MiCarrera(
     }
   }
 
-  // Plan de estudios por año
-  var anio by rememberSaveable { mutableIntStateOf(0) }
-  var anioElegido by rememberSaveable { mutableStateOf(false) }
-  // Al abrir, mostrar el primer año que todavía tiene materias sin aprobar.
-  LaunchedEffect(materias.isNotEmpty()) {
+  // Plan de estudios: por año o por bloque (Ciclo básico, Nivel I, Electivas…)
+  val tabs = pestanas(plan)
+  // La pestaña es por carrera: al cambiar entre Técnico y Licenciatura vuelve a elegirse sola.
+  var anio by rememberSaveable(plan.id) { mutableIntStateOf(0) }
+  var anioElegido by rememberSaveable(plan.id) { mutableStateOf(false) }
+  // Al abrir, mostrar la primera pestaña que todavía tiene materias sin aprobar.
+  LaunchedEffect(plan.id, materias.isNotEmpty()) {
     if (anioElegido || materias.isEmpty()) return@LaunchedEffect
-    anio = (1..plan.duracionAnios).firstOrNull { a ->
-      materias.any { it.materia.anio == a && plan.materias.contains(it.materia) && it.estado != Estado.APROBADA }
-    }?.minus(1) ?: 0
+    anio = tabs.indexOfFirst { t -> t.materias.any { it in plan.materias || t.bloque != null } && !completa(t, materias) }.coerceAtLeast(0)
     anioElegido = true
   }
   Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
     TituloSeccion("Plan de estudios", "${plan.materias.size} materias")
-    Pastillas(ANIOS, anio, { anio = it })
-    val lista = when (anio) {
-      5 -> materias.filter { it.materia.slot != null }
-      6 -> materias.filter { m -> plan.extracurriculares.any { it.codigo == m.materia.codigo } }
-      else -> materias.filter { it.materia.anio == anio + 1 && plan.materias.contains(it.materia) }
+    Pastillas(tabs.map { it.nombre }, anio, { anio = it })
+    val tab = tabs.getOrNull(anio) ?: return
+    val lista = tab.materias.mapNotNull { m -> materias.firstOrNull { it.materia.codigo == m.codigo && it.enPlan } }
+    tab.bloque?.elegir?.let { n ->
+      val ok = lista.count { it.estado == Estado.APROBADA }
+      Txt("Elegí $n de estas ${lista.size}" + if (ok > 0) " · ya aprobaste $ok" else "", 12.sp, c = P.gray600)
     }
+    val acople = otro?.let { plan.acople(it.id) }
+    notaAcople(plan, otro, tab)?.let { NotaAcople(it) }
     Lista {
       lista.forEach { m ->
         Fila({ onMateria(m.materia.codigo) }) {
-          NumeroMateria(m.materia.codigo)
+          plan.numero(m.materia)?.let { NumeroMateria(it) }
           Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Txt(m.materia.nombre, 13.sp, SemiBold)
-            Txt(detallePlan(m), 11.sp, c = if (!m.disponible && m.estado == Estado.PENDIENTE) P.red700 else P.gray600)
+            if (otro != null && acople != null && m.materia.codigo in acople.electivas && m.estado == Estado.PENDIENTE && m.disponible) Txt("⇄ Cuenta para ${otro.articulo} ${otro.etiqueta}", 11.sp, SemiBold, P.green700)
+            else Txt(detallePlan(m), 11.sp, c = if (!m.disponible && m.estado == Estado.PENDIENTE) P.red700 else P.gray600)
           }
           ChipEstado(m.estado, m.disponible)
         }
@@ -194,8 +208,8 @@ private fun detallePlan(m: MateriaVista): String {
     Estado.CURSANDO -> c?.periodo?.ifBlank { null } ?: "En curso"
     Estado.PENDIENTE -> if (m.disponible) listOfNotNull(
       m.materia.horas?.let { "$it h semanales" }, m.materia.horasTotales?.let { "$it h totales" }, m.materia.orientacion,
-    ).joinToString(" · ")
-    else textoCorrelativas(m.faltan)
+    ).joinToString(" · ").ifBlank { "Sin correlativas pendientes" }
+    else m.bloqueo ?: textoCorrelativas(m.faltan)
   }
 }
 
@@ -205,7 +219,7 @@ fun cuatrimestreActual(): String {
 }
 
 fun metaDe(objetivo: Double, materias: List<MateriaVista>, resumen: Resumen, plan: PlanEstudios) = Meta(
-  objetivo, materias.mapNotNull { it.cursada?.notaFinal?.takeIf { n -> n in 1.0..10.0 } },
+  objetivo, materias.filter { it.enPlan && it.estado == Estado.APROBADA }.mapNotNull { it.cursada?.notaFinal?.takeIf { n -> n in 1.0..10.0 } },
   (resumen.total - resumen.aprobadas).coerceAtLeast(0), plan.notaAprobacion,
 )
 

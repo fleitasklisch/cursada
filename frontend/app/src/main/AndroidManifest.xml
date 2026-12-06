@@ -23,12 +23,80 @@
             android:name=".MainActivity"
             android:launchMode="singleTop"
             android:theme="@style/Theme.UNAJ.Splash"
+            android:exported="true" />
+        <!-- Un alias por ícono (Ajustes › Apariencia): se habilita uno solo a la vez. El primero es el de siempre. -->
+        <activity-alias
+            android:name=".IconoClaroAzul"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_claro_azul"
+            android:roundIcon="@mipmap/ic_claro_azul"
+            android:enabled="true"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconoLlenoAzul"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_lleno_azul"
+            android:roundIcon="@mipmap/ic_lleno_azul"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconoOscuroAzul"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_oscuro_azul"
+            android:roundIcon="@mipmap/ic_oscuro_azul"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconoClaroBordo"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_claro_bordo"
+            android:roundIcon="@mipmap/ic_claro_bordo"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconoLlenoBordo"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_lleno_bordo"
+            android:roundIcon="@mipmap/ic_lleno_bordo"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconoOscuroBordo"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_oscuro_bordo"
+            android:roundIcon="@mipmap/ic_oscuro_bordo"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
         <receiver android:name=".widget.HoyReceiver" android:exported="true" android:label="@string/widget_hoy">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_hoy" />

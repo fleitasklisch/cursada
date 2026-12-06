@@ -38,14 +38,21 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.YearMonth
 
-/** Tipos que muestra la agenda; cada chip de filtro es también la referencia de color. */
-enum class Filtro(val nombre: String, val punto: Color, val fondo: Color, val texto: Color) {
-  PARCIAL("Parciales", P.unaj500, P.unaj100, P.unaj800),
-  ENTREGA("Entregas", P.violet500, P.violet100, P.violet800),
-  FINAL("Finales", P.amber500, P.amber100, P.amber800),
-  TRAMITE("Trámites", P.gray400, P.gray200, P.gray700),
-  RECORDATORIO("Recordatorios", P.red500, P.red100, P.red700),
-  CLASE("Clases", P.green500, P.green100, P.green700),
+/**
+ * Tipos que muestra la agenda; cada chip de filtro es también la referencia de color.
+ * Los colores se leen cada vez porque los de «Parciales» cambian con el tema.
+ */
+enum class Filtro(val nombre: String, private val p: () -> Color, private val f: () -> Color, private val t: () -> Color) {
+  PARCIAL("Parciales", { P.marca500 }, { P.marca100 }, { P.marca800 }),
+  ENTREGA("Entregas", { P.violet500 }, { P.violet100 }, { P.violet800 }),
+  FINAL("Finales", { P.amber500 }, { P.amber100 }, { P.amber800 }),
+  TRAMITE("Trámites", { P.gray400 }, { P.gray200 }, { P.gray700 }),
+  RECORDATORIO("Recordatorios", { P.red500 }, { P.red100 }, { P.red700 }),
+  CLASE("Clases", { P.green500 }, { P.green100 }, { P.green700 });
+
+  val punto: Color get() = p()
+  val fondo: Color get() = f()
+  val texto: Color get() = t()
 }
 
 fun TipoEvento.filtro() = Filtro.valueOf(name)
@@ -162,7 +169,7 @@ private fun LocalDate.fmtDia() = "$dayOfMonth/$monthValue"
 private fun Dia(d: LocalDate, hoy: Boolean, seleccionado: Boolean, tipos: List<Filtro>, onClick: () -> Unit) {
   Column(
     Modifier.fillMaxWidth().aspectRatio(.9f).padding(2.dp).clip(RoundedCornerShape(10.dp))
-      .background(when { hoy -> P.unaj800; seleccionado -> P.unaj100; else -> Color.Transparent })
+      .background(when { hoy -> P.marca800; seleccionado -> P.marca100; else -> Color.Transparent })
       .clickable(onClick = onClick),
     Arrangement.Center, Alignment.CenterHorizontally,
   ) {

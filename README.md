@@ -1,8 +1,18 @@
-# Cursada · Economía
+# Cursada
 
-App para Android que te ayuda a organizar la Licenciatura en Economía de la Universidad Nacional Arturo Jauretche: plan de estudios con correlativas, notas, promedio, asistencia (con cuántas veces más podés faltar), vencimiento de la regularidad, horarios, fechas de parciales, entregas y finales, recordatorios, widgets y notificaciones puntuales.
+App para Android que te ayuda a organizar tu carrera universitaria: plan de estudios con correlativas, notas, promedio, asistencia (con cuántas veces más podés faltar), vencimiento de la regularidad, horarios, fechas de parciales, entregas y finales, recordatorios, widgets y notificaciones puntuales.
 
-> **App no oficial.** La armó un alumno para organizarse mejor con la cursada. No la hizo ni la respalda nadie de la UNAJ. Para fechas, inscripciones y trámites, chequeá siempre la info oficial de la universidad.
+Carreras disponibles:
+
+| Universidad | Carrera | Plan |
+|---|---|---|
+| Universidad Nacional Arturo Jauretche (UNAJ) | Licenciatura en Economía | Res. CS N° 101/19 |
+| Universidad Nacional de Quilmes (UNQ) | Tecnicatura Universitaria en Ciencias Empresariales (TUCE) | Res. CS N° 272/11 |
+| Universidad Nacional de Quilmes (UNQ) | Licenciatura en Administración | Res. CS N° 274/11 |
+
+La TUCE y la Licenciatura en Administración se pueden **acoplar**: comparten materias, así que lo que aprobás cuenta para las dos (ver [Carreras que se acoplan](#carreras-que-se-acoplan)).
+
+> **App no oficial.** La armó un alumno para organizarse mejor con la cursada. No la hizo ni la respalda ninguna universidad. Para fechas, inscripciones y trámites, chequeá siempre la info oficial de la universidad.
 
 - **Funciona sin internet:** no tiene cuenta ni servidor. La única conexión es para consultar si hay una versión nueva en los releases de GitHub, y se puede apagar.
 - **Descarga:** [cursada.apk](https://github.com/fleitasklisch/cursada-economia/releases/latest/download/cursada.apk) baja directo la última versión. El APK de cada versión está en [Releases](https://github.com/fleitasklisch/cursada-economia/releases).
@@ -30,8 +40,21 @@ App para Android que te ayuda a organizar la Licenciatura en Economía de la Uni
 ## Qué hace
 
 ### Primer ingreso
-- La app pide tu nombre y tu año de ingreso, junto con el aviso de que no es oficial.
+- **Universidad › carrera › acople:** elegís tu universidad (con buscador por nombre o sigla), tu carrera y, si se puede, la carrera que se le acopla. Desde el paso 2 la app ya se pinta con los colores de la universidad.
+- Después pide tu nombre y tu año de ingreso, junto con el aviso de que no es oficial.
 - Todo eso se puede cambiar después en **Ajustes**: tocás el círculo con tus iniciales, arriba a la derecha.
+- Los que ya usaban la app cuando había una sola carrera siguen en la Licenciatura en Economía, sin pasar por el alta.
+
+### Carreras que se acoplan
+La TUCE (UNQ) es el tramo inicial de la Licenciatura en Administración: sus 12 obligatorias son el Ciclo básico de la licenciatura y, según la Res. CD 042/14, si elegís como electivas Contabilidad II, Costos I, Economía III y Administración II, cubren el Nivel I.
+
+- **Una nota, dos carreras:** cada materia tiene un código único en la universidad (`unq-contab2`). Si las dos carreras lo usan, la nota se carga una vez y cuenta para las dos.
+- **Tarjeta de «Mi carrera»:** es la misma de siempre, con dos botones abajo: «Técnico 9 de 16» y «Licenciatura 9 de 31». El elegido cambia el título, la barra, el promedio y el plan de estudios.
+- **Plan de estudios:** las pestañas son los bloques de cada plan (Obligatorias y Electivas; o Ciclo básico, Nivel I, Nivel II, Electivas y Orientadas). Un aviso verde dice qué materias de la pestaña cuentan también para la otra carrera, y en las electivas de la TUCE se marcan las 4 que conviene elegir.
+- **Requisitos por bloque:** en la Licenciatura, para cursar el Nivel I hace falta el 50 % del Ciclo básico aprobado; para el Nivel II, el 100 % del Ciclo básico y el 50 % del Nivel I; para electivas y orientadas, el 100 % de los dos. Las materias que todavía no se pueden cursar dicen cuántos finales faltan.
+- **Estadísticas:** la TUCE aparece como título intermedio y la Licenciatura como título de grado.
+- **Festejos:** terminar la TUCE es el festejo de título intermedio; terminar la Licenciatura, el de carrera.
+- Se suma o se quita desde **Ajustes › Tu carrera**. Quitarla no borra notas.
 
 ### Mi carrera
 - **Tarjeta azul:** muestra el avance (materias aprobadas sobre el total y su %), tu promedio, cuántas materias estás cursando y la **meta de promedio**.
@@ -119,16 +142,21 @@ Se abre tocando cualquier materia.
 
 ### Ajustes
 - **Perfil:** nombre, año de ingreso y promedio con el que te querés recibir.
+- **Tu carrera:** cambiarla (vuelve al alta) y sumar o quitar la que se acopla.
+- **Apariencia:**
+  - **Colores de la app:** «Por defecto» (azul Cursada), «Según mi universidad» (bordó en la UNQ, azul en la UNAJ) u «Otra universidad». Cambian la app, los widgets y las notificaciones.
+  - **Ícono en la pantalla de inicio:** Claro, Lleno u Oscuro, con el color del tema o siempre azul. Se cambia al cerrar Ajustes.
 - **Widgets:** elegís cuáles agregar a la pantalla de inicio o tocás «Agregar todos». Android pide confirmar cada uno.
 - **Backup:** guardar una copia o restaurarla (ver [más abajo](#datos-privacidad-y-backup)).
 - **Notificaciones puntuales:** accesos directos a los permisos que hacen falta para que los avisos lleguen a horario.
 - **Acerca de:** el aviso de app no oficial.
 
 ### Pantalla de inicio e ícono
-- **Logo propio «Cursada · Economía»:** un cuadradito oscuro, una «C» celeste que funciona como anillo de progreso y un punto arriba, más el texto «Cursada» / «ECONOMÍA». Es un guiño al logo de la UNAJ, pero no lo copia ni usa su nombre.
-  - Está diseñado en FigCraft (página «Logo propio») y exportado como vector de Android: `res/drawable/logo_cursada.xml` (logo completo) e `isologo_cursada.xml` (solo el símbolo).
+- **Logo propio «Cursada»:** un cuadradito oscuro, una «C» que funciona como anillo de progreso y un punto arriba, más el texto «Cursada». Es el mismo en todas las carreras y universidades: no usa el logo ni el nombre de ninguna.
+  - Está diseñado en FigCraft (página «Logo propio»). Arriba a la izquierda de cada pantalla se dibuja en Compose (`Isologo` en `ui/Carreras.kt`) para que la «C» tome el color del tema; `res/drawable/logo_cursada.xml` (logo completo) e `isologo_cursada.xml` (solo el símbolo) son los vectores del splash y los widgets.
 - **Al abrir la app:** pantalla blanca con el logo completo (Android 12+ SplashScreen API, vía `core-splashscreen`).
-- **Ícono:** el isologo sobre fondo blanco, adaptativo y con versión monocromática para los íconos temáticos. La notificación usa el mismo símbolo en blanco.
+- **Ícono:** seis variantes (Claro, Lleno y Oscuro, en azul y en bordó), adaptativas y con versión monocromática para los íconos temáticos. Cada una es un `activity-alias` del manifiesto y se habilita una sola a la vez. La notificación usa el mismo símbolo en blanco.
+  - Al pasar de una versión anterior, Android puede quitar el ícono de la pantalla de inicio porque cambió el componente que lo abre: se vuelve a agregar desde el cajón de apps.
 
 ---
 
@@ -182,7 +210,7 @@ Están hechos con Jetpack Glance. Los widgets de Android no reconocen el desliza
 
 ## Datos, privacidad y backup
 
-- **Dónde se guardan:** todos los datos personales están en una base SQLite interna de la app (`unaj.db`): perfil, estados de materias, notas, horarios, asistencia, fechas y recordatorios. Ninguna otra app tiene acceso.
+- **Dónde se guardan:** todos los datos personales están en una base SQLite interna de la app (`unaj.db`): perfil, estados de materias, notas, horarios, asistencia, fechas y recordatorios. La carrera elegida, el acople y la apariencia van en las preferencias de la app (`cursada.xml`), porque hacen falta antes de dibujar la primera pantalla. Ninguna otra app tiene acceso.
 - **Conexión:** lo único que sale del teléfono es un pedido a la API pública de GitHub para ver el último release. No se envía ningún dato tuyo, y el aviso automático se apaga en Ajustes › Actualizaciones.
 - **Qué pasa si la desinstalás:** se borran los datos. Hacé un backup antes.
 
@@ -196,7 +224,8 @@ Están hechos con Jetpack Glance. Los widgets de Android no reconocen el desliza
   - Si el archivo no es un backup de esta app, no se toca nada.
   - Al terminar se reprograman las alarmas.
 - **Formato:** es JSON legible (`formato: 1`).
-  - Tiene las listas `perfil`, `cursadas`, `horarios`, `notas`, `eventos`, `recordatorios` y `asistencias`.
+  - Tiene las listas `perfil`, `cursadas`, `horarios`, `notas`, `eventos`, `recordatorios` y `asistencias`, y `seleccion` (carrera, acople y apariencia).
+  - Lee también los backups de cuando la app se llamaba «UNAJ Economía»; como no traen `seleccion`, se queda la carrera actual.
   - Las versiones nuevas de la app pueden leer backups viejos: los campos nuevos tienen valores por defecto.
 
 ---
@@ -205,8 +234,12 @@ Están hechos con Jetpack Glance. Los widgets de Android no reconocen el desliza
 
 ```
 unaj-app/
-├── backend/
-│   └── plan-economia.json        # Plan de estudios estático (se empaqueta como asset)
+├── backend/                      # Datos estáticos (se empaquetan como assets)
+│   ├── universidades.json        # Universidades, sus carreras y su tema de colores
+│   └── carreras/                 # Un plan de estudios por carrera
+│       ├── unaj-economia.json
+│       ├── unq-tuce.json
+│       └── unq-administracion.json
 └── frontend/                     # Proyecto Android (Gradle)
     ├── build.gradle.kts
     ├── settings.gradle.kts
@@ -218,7 +251,8 @@ unaj-app/
             ├── kotlin/io/github/fleitasklisch/cursada/
             │   ├── MainActivity.kt       # UnajApp (Application) + Activity, splash, pin de widgets
             │   ├── data/
-            │   │   ├── plan/Plan.kt      # Modelo y carga del JSON del plan
+            │   │   ├── plan/Plan.kt      # Modelo y carga de universidades y planes
+            │   │   ├── Seleccion.kt      # Carrera, acople, colores e ícono elegidos
             │   │   ├── db/Db.kt          # Room: entidades, DAO, migraciones, Backup
             │   │   └── Repo.kt           # Une plan + datos; asistencia calculada; meta de promedio
             │   ├── notif/Alarmas.kt      # AlarmManager, notificaciones, receivers, WorkManager
@@ -228,16 +262,18 @@ unaj-app/
             │   └── ui/
             │       ├── App.kt            # Navegación por secciones y diálogos
             │       ├── MiCarrera.kt      # Pantalla principal + calculadora de meta
+            │       ├── Carreras.kt       # Alta (universidad › carrera › acople), isologo, pestañas del plan
             │       ├── Estadisticas.kt   # Gráficos
             │       ├── Festejo.kt        # Confeti y carteles al aprobar
             │       ├── Asignaturas.kt
             │       ├── Calendario.kt
             │       ├── Editores.kt       # Ficha de materia, asistencia, horarios, notas, formularios
-            │       ├── Ajustes.kt        # Perfil, widgets, backup, permisos
+            │       ├── Ajustes.kt        # Perfil, carrera, apariencia, widgets, backup, permisos
             │       ├── Comunes.kt        # Componentes reutilizables (tarjetas, chips, listas…)
             │       └── theme/            # Paleta (generada desde FigCraft), tipografía Geist, tema
             └── res/
-                ├── drawable/             # Logo e isologo (vectores), ícono, notificación, splash, fondos
+                ├── drawable/             # Logo e isologo (vectores), íconos, notificación, splash, fondos
+                ├── mipmap-anydpi-v26/    # Íconos adaptativos (uno por estilo y color)
                 ├── font/geist.ttf
                 ├── layout/notif_unaj.xml # Diseño de las notificaciones
                 └── xml/widget_*.xml      # Metadatos de cada widget
@@ -372,15 +408,32 @@ Todas las versiones tienen que firmarse **con la misma clave**. Si no, Android n
 
 ## El plan de estudios (backend)
 
-`backend/plan-economia.json` contiene todo lo estático de la carrera, en la versión **«Cohorte 2020 en adelante · Res. CS N° 101/19»**.
+`backend/` tiene todo lo estático: `universidades.json` (la lista del alta, con el tema de cada universidad) y un archivo por carrera en `carreras/`. Economía está en la versión **«Cohorte 2020 en adelante · Res. CS N° 101/19»**.
 
-- **No es un servidor:** el archivo se empaqueta como *asset* en el APK con esta línea de `app/build.gradle.kts`:
+- **No es un servidor:** la carpeta se empaqueta como *asset* en el APK con esta línea de `app/build.gradle.kts`:
   ```kotlin
   sourceSets.getByName("main").assets.directories.add(rootProject.file("../backend").path)
   ```
 - **Para actualizarlo:** editás el JSON y recompilás.
+- **Para sumar una carrera:** agregás su archivo en `carreras/` y su id en la universidad de `universidades.json`. Si comparte materias con otra, usá los mismos códigos y declaralo en `acoples`.
 
-### Campos principales
+### universidades.json
+
+```jsonc
+{
+  "temaPorDefecto": { "nombre": "Azul Cursada", "escala": { "50": "#F0F8FD", …, "950": "#092F45" } },
+  "universidades": [
+    { "id": "unq", "sigla": "UNQ", "nombre": "Universidad Nacional de Quilmes", "corto": "Univ. Nacional de Quilmes",
+      "lugar": "Bernal y virtual", "carreras": ["unq-tuce", "unq-administracion"],
+      "tema": { "nombre": "Bordó", "icono": "bordo", "escala": { "50": "#FDF3F4", …, "950": "#3D0D18" }, "logo": "500", "progreso": "300" } }
+  ]
+}
+```
+
+- **`tema`:** la escala de 11 tonos (la colección «Tema» de FigCraft), más qué tono usan el logo y la barra de progreso de la tarjeta. Sin `tema`, la universidad usa el azul de Cursada.
+- **`icono`:** qué variante de ícono le corresponde (`azul` o `bordo`, las que hay en `res/mipmap-anydpi-v26`).
+
+### Campos principales de una carrera
 
 ```jsonc
 {
@@ -414,6 +467,34 @@ Todas las versiones tienen que firmarse **con la misma clave**. Si no, Android n
 - **`slotOptativa` / `slot`:** «Optativa I» (35) y «Optativa II» (36) se cumplen aprobando **cualquier** optativa de ese slot.
 - **`tituloIntermedio.hasta`:** el título intermedio pide aprobar las materias 1 a 21.
 - **`regularidad`:** cuánto dura la regularidad (4 cuatrimestres = 24 meses desde que regularizás) y con cuántos finales desaprobados hay que recursar (3). Sale del Reglamento Académico de la UNAJ (Res. CS 43/14); si cambia, se actualiza acá.
+
+Campos que agregan las carreras de la UNQ (todos opcionales):
+
+```jsonc
+{
+  "id": "unq-administracion", "sigla": "UNQ", "corto": "Lic. en Administración",
+  "etiqueta": "Licenciatura", "articulo": "la", "tipo": "grado",          // o "tecnicatura"
+  "titulo": "Licenciado/a en Administración", "detalle": "UNQ · Virtual",
+  "mostrarCodigos": false,
+  "bloques": [
+    { "id": "basico", "nombre": "Ciclo básico" },
+    { "id": "nivel-2", "nombre": "Nivel II", "requisitos": [{ "bloque": "basico", "porcentaje": 100 }, { "bloque": "nivel-1", "porcentaje": 50 }] },
+    { "id": "electivas", "nombre": "Electivas", "elegir": 4 }
+  ],
+  "materias": [
+    { "codigo": "unq-contab1", "nombre": "Contabilidad I: Básica", "bloque": "basico" },
+    { "codigo": "unq-adm-e1", "nombre": "Electiva 1", "slotOptativa": "E" }
+  ],
+  "optativas": [{ "codigo": "unq-impuestos1", "nombre": "Impuestos I", "bloque": "electivas", "slot": "E" }],
+  "acoples": [{ "carrera": "unq-tuce" }]
+}
+```
+
+- **`bloques`:** las pestañas del plan. Sin bloques (Economía), el plan se agrupa por año.
+- **`elegir`:** cuántas materias del bloque hay que aprobar. Se representan con lugares en `materias` («Electiva 1» a «Electiva 4», `slotOptativa`): con dos electivas aprobadas se cumplen dos lugares.
+- **`requisitos`:** porcentaje de finales aprobados de otros bloques que pide cualquier materia del bloque para cursarla.
+- **`acoples`:** la otra carrera, más `electivas` (las que conviene elegir para que todo cuente en las dos) y `aviso` (el texto del paso 3 del alta y del plan).
+- **`mostrarCodigos`:** si las materias se muestran con su número (Economía sí, porque las correlativas se piden por número).
 
 ---
 

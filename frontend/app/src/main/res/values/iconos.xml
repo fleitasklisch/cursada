@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fondos de los íconos de la app (FigCraft › Logo propio › Ícono app) -->
+<resources>
+    <color name="icono_fondo_claro_azul">#FFFFFF</color>
+    <color name="icono_fondo_lleno_azul">#0F5982</color>
+    <color name="icono_fondo_oscuro_azul">#14181F</color>
+    <color name="icono_fondo_claro_bordo">#FFFFFF</color>
+    <color name="icono_fondo_lleno_bordo">#812437</color>
+    <color name="icono_fondo_oscuro_bordo">#14181F</color>
+</resources>

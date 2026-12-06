@@ -1,0 +1,375 @@
+{
+  "version": 1,
+  "universidad": "Universidad Nacional de Quilmes",
+  "sigla": "UNQ",
+  "detalle": "UNQ · Virtual",
+  "modalidad": "Virtual",
+  "mostrarCodigos": false,
+  "id": "unq-administracion",
+  "carrera": "Licenciatura en Administración",
+  "corto": "Lic. en Administración",
+  "etiqueta": "Licenciatura",
+  "articulo": "la",
+  "tipo": "grado",
+  "titulo": "Licenciado/a en Administración",
+  "plan": "Res. CS N° 274/11",
+  "creditos": "310 créditos: Ciclo básico (120), Nivel I (40), Nivel II (90), electivas (40) y orientadas (20), más el examen de inglés",
+  "duracionAnios": 5,
+  "bloques": [
+    {
+      "id": "basico",
+      "nombre": "Ciclo básico"
+    },
+    {
+      "id": "nivel-1",
+      "nombre": "Nivel I",
+      "requisitos": [
+        {
+          "bloque": "basico",
+          "porcentaje": 50
+        }
+      ]
+    },
+    {
+      "id": "nivel-2",
+      "nombre": "Nivel II",
+      "requisitos": [
+        {
+          "bloque": "basico",
+          "porcentaje": 100
+        },
+        {
+          "bloque": "nivel-1",
+          "porcentaje": 50
+        }
+      ]
+    },
+    {
+      "id": "electivas",
+      "nombre": "Electivas",
+      "elegir": 4,
+      "requisitos": [
+        {
+          "bloque": "basico",
+          "porcentaje": 100
+        },
+        {
+          "bloque": "nivel-1",
+          "porcentaje": 100
+        }
+      ]
+    },
+    {
+      "id": "orientadas",
+      "nombre": "Orientadas",
+      "elegir": 2,
+      "requisitos": [
+        {
+          "bloque": "basico",
+          "porcentaje": 100
+        },
+        {
+          "bloque": "nivel-1",
+          "porcentaje": 100
+        }
+      ]
+    },
+    {
+      "id": "ingles",
+      "nombre": "Inglés"
+    }
+  ],
+  "materias": [
+    {
+      "codigo": "unq-contab1",
+      "nombre": "Contabilidad I: Básica",
+      "bloque": "basico"
+    },
+    {
+      "codigo": "unq-tributaria",
+      "nombre": "Actuación Tributaria",
+      "bloque": "basico"
+    },
+    {
+      "codigo": "unq-eco1",
+      "nombre": "Economía I: Introducción a la Economía",
+      "bloque": "basico"
+    },
+    {
+      "codigo": "unq-eco2",
+      "nombre": "Economía II: Microeconomía",
+      "bloque": "basico"
+    },
+    {
+      "codigo": "unq-adm1",
+      "nombre": "Administración I: Organización y Administración de Empresas",
+      "bloque": "basico"
+    },
+    {
+      "codigo": "unq-easi",
+      "nombre": "Economía y Administración en la Sociedad de la Información",
+      "bloque": "basico"
+    },
+    {
+      "codigo": "unq-derecho",
+      "nombre": "Introducción al Derecho",
+      "bloque": "basico"
+    },
+    {
+      "codigo": "unq-laboral",
+      "nombre": "Actuación Laboral",
+      "bloque": "basico"
+    },
+    {
+      "codigo": "unq-mate",
+      "nombre": "Matemáticas",
+      "bloque": "basico"
+    },
+    {
+      "codigo": "unq-estad",
+      "nombre": "Estadística",
+      "bloque": "basico"
+    },
+    {
+      "codigo": "unq-hsg",
+      "nombre": "Historia Social General",
+      "bloque": "basico"
+    },
+    {
+      "codigo": "unq-sociol",
+      "nombre": "Teoría Sociológica",
+      "bloque": "basico"
+    },
+    {
+      "codigo": "unq-contab2",
+      "nombre": "Contabilidad II: Intermedia",
+      "bloque": "nivel-1"
+    },
+    {
+      "codigo": "unq-costos1",
+      "nombre": "Costos I",
+      "bloque": "nivel-1"
+    },
+    {
+      "codigo": "unq-eco3",
+      "nombre": "Economía III: Macroeconomía",
+      "bloque": "nivel-1"
+    },
+    {
+      "codigo": "unq-adm2",
+      "nombre": "Administración II: Sistemas Administrativos",
+      "bloque": "nivel-1"
+    },
+    {
+      "codigo": "unq-marketing",
+      "nombre": "Marketing",
+      "bloque": "nivel-2"
+    },
+    {
+      "codigo": "unq-dirfin",
+      "nombre": "Dirección Financiera",
+      "bloque": "nivel-2"
+    },
+    {
+      "codigo": "unq-direst",
+      "nombre": "Dirección Estratégica",
+      "bloque": "nivel-2"
+    },
+    {
+      "codigo": "unq-pcg",
+      "nombre": "Planificación y Control de Gestión",
+      "bloque": "nivel-2"
+    },
+    {
+      "codigo": "unq-rrhh",
+      "nombre": "Dirección de Recursos Humanos",
+      "bloque": "nivel-2"
+    },
+    {
+      "codigo": "unq-matfin",
+      "nombre": "Matemática Financiera",
+      "bloque": "nivel-2"
+    },
+    {
+      "codigo": "unq-produccion",
+      "nombre": "Dirección de la Producción",
+      "bloque": "nivel-2"
+    },
+    {
+      "codigo": "unq-proyectos",
+      "nombre": "Evaluación de Proyectos de Inversión",
+      "bloque": "nivel-2"
+    },
+    {
+      "codigo": "unq-contab3",
+      "nombre": "Contabilidad III: Superior",
+      "bloque": "nivel-2"
+    },
+    {
+      "codigo": "unq-adm-e1",
+      "nombre": "Electiva 1",
+      "slotOptativa": "E"
+    },
+    {
+      "codigo": "unq-adm-e2",
+      "nombre": "Electiva 2",
+      "slotOptativa": "E"
+    },
+    {
+      "codigo": "unq-adm-e3",
+      "nombre": "Electiva 3",
+      "slotOptativa": "E"
+    },
+    {
+      "codigo": "unq-adm-e4",
+      "nombre": "Electiva 4",
+      "slotOptativa": "E"
+    },
+    {
+      "codigo": "unq-adm-o1",
+      "nombre": "Orientada 1",
+      "slotOptativa": "O"
+    },
+    {
+      "codigo": "unq-adm-o2",
+      "nombre": "Orientada 2",
+      "slotOptativa": "O"
+    }
+  ],
+  "optativas": [
+    {
+      "codigo": "unq-impuestos1",
+      "nombre": "Impuestos I",
+      "bloque": "electivas",
+      "slot": "E"
+    },
+    {
+      "codigo": "unq-societaria",
+      "nombre": "Actuación Societaria",
+      "bloque": "electivas",
+      "slot": "E"
+    },
+    {
+      "codigo": "unq-invop",
+      "nombre": "Investigación Operativa",
+      "bloque": "electivas",
+      "slot": "E"
+    },
+    {
+      "codigo": "unq-ecommerce",
+      "nombre": "Fundamentos de Comercio Electrónico",
+      "bloque": "electivas",
+      "slot": "E"
+    },
+    {
+      "codigo": "unq-presupuesto",
+      "nombre": "Presupuestación y Sistemas de Control",
+      "bloque": "electivas",
+      "slot": "E"
+    },
+    {
+      "codigo": "unq-metodologia",
+      "nombre": "Metodología de la Investigación y Estadística Descriptiva",
+      "bloque": "electivas",
+      "slot": "E"
+    },
+    {
+      "codigo": "unq-sectorpub",
+      "nombre": "Gestión y Control del Sector Público",
+      "bloque": "electivas",
+      "slot": "E"
+    },
+    {
+      "codigo": "unq-finpub",
+      "nombre": "Finanzas Públicas",
+      "bloque": "electivas",
+      "slot": "E"
+    },
+    {
+      "codigo": "unq-psico",
+      "nombre": "Psicología Organizacional",
+      "bloque": "electivas",
+      "slot": "E"
+    },
+    {
+      "codigo": "unq-instfin",
+      "nombre": "Instrumentos Financieros Aplicados al Comercio Internacional",
+      "bloque": "electivas",
+      "slot": "E"
+    },
+    {
+      "codigo": "unq-comex",
+      "nombre": "Introducción al Comercio Internacional",
+      "bloque": "electivas",
+      "slot": "E"
+    },
+    {
+      "codigo": "unq-cambios",
+      "nombre": "Cambios Contemporáneos en la Estructura Industrial Argentina",
+      "bloque": "electivas",
+      "slot": "E"
+    },
+    {
+      "codigo": "unq-etica",
+      "nombre": "Ética y Ejercicio Profesional",
+      "bloque": "electivas",
+      "slot": "E"
+    },
+    {
+      "codigo": "unq-servicios",
+      "nombre": "Emprendimientos de Servicios",
+      "bloque": "orientadas",
+      "slot": "O"
+    },
+    {
+      "codigo": "unq-orgsoc",
+      "nombre": "Dirección de Organizaciones Sociales",
+      "bloque": "orientadas",
+      "slot": "O"
+    },
+    {
+      "codigo": "unq-pymes",
+      "nombre": "Gestión de Pymes",
+      "bloque": "orientadas",
+      "slot": "O"
+    },
+    {
+      "codigo": "unq-coop",
+      "nombre": "Administración de Cooperativas",
+      "bloque": "orientadas",
+      "slot": "O"
+    },
+    {
+      "codigo": "unq-adpub",
+      "nombre": "Administración Pública",
+      "bloque": "orientadas",
+      "slot": "O"
+    },
+    {
+      "codigo": "unq-gestpub",
+      "nombre": "Gestión Pública Provincial y Municipal",
+      "bloque": "orientadas",
+      "slot": "O"
+    },
+    {
+      "codigo": "unq-agro",
+      "nombre": "Gestión de Entes Agropecuarios",
+      "bloque": "orientadas",
+      "slot": "O"
+    }
+  ],
+  "extracurriculares": [
+    {
+      "codigo": "unq-ingles",
+      "nombre": "Inglés técnico (examen de suficiencia)",
+      "bloque": "ingles",
+      "correlativas": []
+    }
+  ],
+  "requisitosFuente": "Plan de estudios, punto 9.1: requisitos para el cursado de materias",
+  "acoples": [
+    {
+      "carrera": "unq-tuce"
+    }
+  ]
+}

@@ -73,7 +73,7 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
-/* Diseño: página «Widgets» de FigCraft · Material 3 · esquinas de 24 px · paleta UNAJ */
+/* Diseño: página «Widgets» de FigCraft · Material 3 · esquinas de 24 px · paleta del tema elegido */
 
 private val ES = Locale.forLanguageTag("es-AR")
 private fun hhmm(min: Int) = "%02d:%02d".format(min / 60, min % 60)
@@ -162,7 +162,7 @@ class HoyWidget : WidgetUnaj() {
         T(hoy.format(DateTimeFormatter.ofPattern("EEEE d", ES)).cap(), P.gray900, 16.sp, FontWeight.Bold)
         Spacer(GlanceModifier.width(6.dp))
         T(hoy.format(DateTimeFormatter.ofPattern("MMM", ES)).removeSuffix("."), P.gray600, 13.sp, FontWeight.Medium, GlanceModifier.defaultWeight())
-        Image(ImageProvider(R.drawable.isologo_cursada), "Cursada", GlanceModifier.size(25.dp, 20.dp))
+        Image(ImageProvider(if (P.bordo) R.drawable.isologo_bordo else R.drawable.isologo_cursada), "Cursada", GlanceModifier.size(25.dp, 20.dp))
       }
       Spacer(GlanceModifier.height(6.dp))
       if (dias.size == 1 && dias[0].second.isEmpty()) {
@@ -179,7 +179,7 @@ class HoyWidget : WidgetUnaj() {
           lista.forEachIndexed { i, it ->
             item(d.toEpochDay() * 1000 + 2 + i) {
               Row(GlanceModifier.fillMaxWidth().padding(bottom = 8.dp).clickable(abrirApp("calendario")), verticalAlignment = Alignment.CenterVertically) {
-                Box(GlanceModifier.width(4.dp).height(30.dp).background(if (it.urgente) P.red600 else P.unaj500).cornerRadius(2.dp)) {}
+                Box(GlanceModifier.width(4.dp).height(30.dp).background(if (it.urgente) P.red600 else P.marca500).cornerRadius(2.dp)) {}
                 Spacer(GlanceModifier.width(10.dp))
                 Column(GlanceModifier.defaultWeight()) {
                   T(it.titulo, P.gray900, 13.sp, FontWeight.Medium)
@@ -216,7 +216,7 @@ class ProximoFinalWidget : WidgetUnaj() {
     val f = todas.getOrNull(i)
     // Mismos colores que en Calendario: parcial azul, entrega violeta, final ámbar.
     val (fondo, etiqueta, numero, rotulo) = when (f?.tipo) {
-      TipoEvento.PARCIAL -> Estilo(P.unaj100, P.unaj800, P.unaj950, "Parcial")
+      TipoEvento.PARCIAL -> Estilo(P.marca100, P.marca800, P.marca950, "Parcial")
       TipoEvento.ENTREGA -> Estilo(P.violet100, P.violet800, P.violet800, "Entrega")
       else -> Estilo(P.amber100, P.amber800, P.amber900, if (f == null) "Próxima evaluación" else "Final")
     }
@@ -262,12 +262,12 @@ class AvanceWidget : WidgetUnaj() {
     val r = s.resumen
     val modo = pagina(3)
     Column(
-      GlanceModifier.tarjeta(P.unaj800, 14).clickable(pasar(AVANCE, 1, 3)),
+      GlanceModifier.tarjeta(P.marca800, 14).clickable(pasar(AVANCE, 1, 3)),
       horizontalAlignment = Alignment.CenterHorizontally,
     ) {
       Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        T(listOf("Mi carrera", "Promedio", "Meta")[modo], P.unaj200, 11.sp, FontWeight.Medium, GlanceModifier.defaultWeight())
-        Puntos(modo, 3, P.white, P.unaj500)
+        T(listOf("Mi carrera", "Promedio", "Meta")[modo], P.marca200, 11.sp, FontWeight.Medium, GlanceModifier.defaultWeight())
+        Puntos(modo, 3, P.white, P.marca500)
       }
       Spacer(GlanceModifier.defaultWeight())
       when (modo) {
@@ -279,7 +279,7 @@ class AvanceWidget : WidgetUnaj() {
             Image(ImageProvider(anillo(r.porcentaje)), "Avance ${r.porcentaje}%", GlanceModifier.size(anillo))
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
               T("${r.porcentaje}%", P.white, if (anillo < 70.dp) 16.sp else 22.sp, FontWeight.Bold)
-              if (anillo >= 70.dp) T("${r.aprobadas} de ${r.total}", P.unaj200, 11.sp, FontWeight.Medium)
+              if (anillo >= 70.dp) T("${r.aprobadas} de ${r.total}", P.marca200, 11.sp, FontWeight.Medium)
             }
           }
           Spacer(GlanceModifier.defaultWeight())
@@ -287,7 +287,7 @@ class AvanceWidget : WidgetUnaj() {
         }
         1 -> {
           T(r.promedio?.let { "%.2f".format(ES, it) } ?: "—", P.white, 34.sp, FontWeight.Bold)
-          T(if (r.aprobadas == 1) "1 materia aprobada" else "${r.aprobadas} materias aprobadas", P.unaj200, 11.sp, FontWeight.Medium)
+          T(if (r.aprobadas == 1) "1 materia aprobada" else "${r.aprobadas} materias aprobadas", P.marca200, 11.sp, FontWeight.Medium)
           Spacer(GlanceModifier.defaultWeight())
           val objetivo = r.perfil.promedioObjetivo
           T(objetivo?.let { "Tu meta: %.1f".format(ES, it) } ?: "Tocá para ver tu meta", P.white, 11.sp, FontWeight.Medium)
@@ -299,19 +299,19 @@ class AvanceWidget : WidgetUnaj() {
           when {
             m == null -> {
               T("Sin meta", P.white, 20.sp, FontWeight.Bold)
-              T("Fijala en la app, en Mi carrera", P.unaj200, 11.sp, maxLines = 2)
+              T("Fijala en la app, en Mi carrera", P.marca200, 11.sp, maxLines = 2)
             }
             nec == null -> {
               T("%.2f".format(ES, m.actual ?: 0.0), P.white, 34.sp, FontWeight.Bold)
-              T("Terminaste la carrera", P.unaj200, 11.sp)
+              T("Terminaste la carrera", P.marca200, 11.sp)
             }
             !m.alcanzable -> {
               T("%.1f".format(ES, m.finalCon(10)), P.white, 34.sp, FontWeight.Bold)
-              T("Es lo máximo posible", P.unaj200, 11.sp, maxLines = 2)
+              T("Es lo máximo posible", P.marca200, 11.sp, maxLines = 2)
             }
             else -> {
               T(redondearArriba(nec).let { "%.1f".format(ES, it) }, P.white, 34.sp, FontWeight.Bold)
-              T(if (m.conAprobar) "Con solo aprobar te alcanza" else "de promedio en las ${m.faltan} que faltan", P.unaj200, 11.sp, maxLines = 2)
+              T(if (m.conAprobar) "Con solo aprobar te alcanza" else "de promedio en las ${m.faltan} que faltan", P.marca200, 11.sp, maxLines = 2)
             }
           }
           Spacer(GlanceModifier.defaultWeight())
@@ -327,7 +327,7 @@ class AvanceWidget : WidgetUnaj() {
     val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = trazo; strokeCap = Paint.Cap.ROUND }
     Canvas(b).apply {
       drawArc(rect, 0f, 360f, false, p.apply { color = 0x26FFFFFF })
-      if (pct > 0) drawArc(rect, -90f, pct * 3.6f, false, p.apply { color = P.unaj300.toArgb() })
+      if (pct > 0) drawArc(rect, -90f, pct * 3.6f, false, p.apply { color = P.marca300.toArgb() })
     }
   }
 }
@@ -340,8 +340,8 @@ class ProximaClaseWidget : WidgetUnaj() {
     val pendiente = s.claseSinMarcar()
     if (pendiente != null) {
       val hoy = LocalDate.now().toEpochDay()
-      Column(GlanceModifier.tarjeta(P.unaj100, 12), verticalAlignment = Alignment.CenterVertically) {
-        T("¿Fuiste a ${s.nombre(pendiente.codigo)}?", P.unaj950, 13.sp, FontWeight.Bold)
+      Column(GlanceModifier.tarjeta(P.marca100, 12), verticalAlignment = Alignment.CenterVertically) {
+        T("¿Fuiste a ${s.nombre(pendiente.codigo)}?", P.marca950, 13.sp, FontWeight.Bold)
         Spacer(GlanceModifier.height(6.dp))
         Row(GlanceModifier.fillMaxWidth()) {
           Boton("Fui", P.green700, P.white, GlanceModifier.defaultWeight(), marcar(pendiente.codigo, hoy, EstadoAsistencia.PRESENTE))
@@ -355,19 +355,19 @@ class ProximaClaseWidget : WidgetUnaj() {
     val i = pagina(proximas.size)
     val c = proximas.getOrNull(i)
     val accion = if (proximas.size > 1) pasar(PROXIMA_CLASE, 1, proximas.size) else abrirApp("asignaturas")
-    Column(GlanceModifier.tarjeta(P.unaj100, 14).clickable(accion), verticalAlignment = Alignment.CenterVertically) {
+    Column(GlanceModifier.tarjeta(P.marca100, 14).clickable(accion), verticalAlignment = Alignment.CenterVertically) {
       if (c == null) {
-        T("Próxima clase", P.unaj700, 11.sp, FontWeight.Medium)
-        T("Cargá tus horarios", P.unaj950, 14.sp, FontWeight.Bold)
+        T("Próxima clase", P.marca700, 11.sp, FontWeight.Medium)
+        T("Cargá tus horarios", P.marca950, 14.sp, FontWeight.Bold)
       } else {
         val (t, h) = c
         val cuando = if (t.toLocalDate() == LocalDate.now()) "" else t.format(DateTimeFormatter.ofPattern("EEE ", ES)).cap()
-        T("${if (i == 0) "Próxima clase" else "Después"} · $cuando${hhmm(h.inicio)}", P.unaj700, 11.sp, FontWeight.Medium)
-        T(s.nombre(h.codigo), P.unaj950, 14.sp, FontWeight.Bold)
+        T("${if (i == 0) "Próxima clase" else "Después"} · $cuando${hhmm(h.inicio)}", P.marca700, 11.sp, FontWeight.Medium)
+        T(s.nombre(h.codigo), P.marca950, 14.sp, FontWeight.Bold)
         val lugar = if (h.modalidad == io.github.fleitasklisch.cursada.data.db.Modalidad.VIRTUAL) "Virtual" else h.aula
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-          T(lugar, P.unaj700, 11.sp, modifier = GlanceModifier.defaultWeight())
-          if (proximas.size > 1) Puntos(i, proximas.size, P.unaj700, P.unaj300)
+          T(lugar, P.marca700, 11.sp, modifier = GlanceModifier.defaultWeight())
+          if (proximas.size > 1) Puntos(i, proximas.size, P.marca700, P.marca300)
         }
       }
     }
@@ -461,7 +461,7 @@ class RecordatorioWidget : WidgetUnaj() {
         }
       }
       Spacer(GlanceModifier.width(8.dp))
-      Box(GlanceModifier.size(48.dp).background(P.unaj800).cornerRadius(16.dp).clickable(abrirApp("nuevo-recordatorio")), contentAlignment = Alignment.Center) {
+      Box(GlanceModifier.size(48.dp).background(P.marca800).cornerRadius(16.dp).clickable(abrirApp("nuevo-recordatorio")), contentAlignment = Alignment.Center) {
         T("+", P.white, 24.sp, FontWeight.Medium)
       }
     }
